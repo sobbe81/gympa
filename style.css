@@ -197,8 +197,8 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
   width: 40.2%;
   height: min(78cqh, 57cqw);
   display: grid;
-  grid-template-rows: .53fr repeat(5, minmax(0, 1fr));
-  row-gap: min(1.95cqh, 1.56cqw);
+  grid-template-rows: .56fr repeat(6, minmax(0, 1fr));
+  row-gap: min(1.54cqh, 1.29cqw);
 }
 #choose {
   font: 400 min(3.35cqw, 6cqh)/1 var(--display);
@@ -240,6 +240,7 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
 .turquoise { --hi: #4fe6dc; --main: #08c6bd; --low: #009eac; --rim: #007e94; --shade: #056376 }
 .violet { --hi:#c08aff; --main:#9552fc; --low:#7935db; --rim:#5922b8; --shade:#481692 }
 .rose { --hi:#ff8bc3; --main:#ed4891; --low:#d52675; --rim:#a51457; --shade:#911343 }
+.amber { --hi:#ffe763; --main:#ffbd26; --low:#ff921b; --rim:#d66b0a; --shade:#944005 }
 .orange { --hi: #ffca60; --main: #ff952a; --low: #f5791e; --rim: #da5417; --shade: #b64517 }
 .event, .action {
   color: #fff;
@@ -260,7 +261,7 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
 }
 .action kbd { -webkit-text-stroke:0 }
 .event {
-  font-size: min(3.33cqw, 4.83cqh);
+  font-size: min(3.33cqw, 4.18cqh);
   justify-content: flex-start;
   text-align: left;
   min-height: 0;
@@ -302,6 +303,9 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
 [data-art="2"] { background-position: 66.666667% center }
 [data-art="3"] { background-position: right }
 [data-art="4"] { background: url("assets/fristaende.webp") center / contain no-repeat }
+[data-art="5"] { background: url("assets/tavling.webp") center / contain no-repeat; bottom:0 }
+.event.amber .event-name {color:#143974; text-shadow:0 .045em 0 #fff3a7; -webkit-text-stroke:0}
+.event.amber .chevron {color:#e78605}
 .event-name .duration { display:flex; align-items:center; gap:.3em; font-size:.58em; line-height:1.24 }
 .duration svg { width:1.18em; height:1.18em; color:#ffe45f; filter:drop-shadow(0 .08em var(--shade)) }
 .event-name { letter-spacing: .01em; display: flex; flex-direction: column; white-space: nowrap; gap: .15em; line-height: .99 }
@@ -333,7 +337,7 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
   .hero { width: 51cqw; top: 53% }
   .wordmark { top: 7%; width: 49%; left: 2.5% }
   .choices { width: 42.6%; left: 54.5%; height: min(79cqh,65cqw); top:54.3% }
-  .choices .event { font-size: min(3.64cqw,4.91cqh) }
+  .choices .event { font-size: min(3.57cqw,4.2cqh) }
   .home-actions { top: 81% }
   .pick { font-size: max(2.3cqw,16px) }
   .toolbar { top: 5% }
@@ -349,15 +353,15 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
   .pick { height: calc(.9 * var(--control)); font-size: calc(2.12 * var(--unit)) }
   .choices {
     top: auto;
-    bottom: 4.2%;
-    height: 46.5%;
+    bottom: 3.2%;
+    height: 47.5%;
     width: min(89cqw, 60cqh);
-    row-gap: 1.14cqh;
+    row-gap: .87cqh;
     left: 50%;
     transform: translateX(-50%);
   }
   #choose { font-size: min(7.7cqw, 4.3cqh) }
-  .event { font-size: min(7.8cqw, 3.12cqh); border-radius: calc(2.9 * var(--unit)) }
+  .choices .event { font-size: min(7.8cqw, 2.61cqh); border-radius: calc(2.9 * var(--unit)) }
   .event-art { height: 117%; max-width: 32%; bottom: 3% }
 }
 @media (max-height: 500px) and (orientation: landscape) {
@@ -365,7 +369,7 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
   .toolbar { top: 3% }
   .home-actions { top: 85% }
   .pick { height: 10cqh; font-size: 4.65cqh }
-  .choices { height: 79cqh; row-gap: 2.05cqh; top: 54.7% }
+  .choices { height: 79cqh; row-gap: 1.59cqh; top: 54.7% }
   .event { border-width: 2.5px }
 }
 #celebrate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
@@ -688,13 +692,13 @@ dialog::backdrop { background: #06255278; backdrop-filter: blur(5px) }
   .stage { --control:min(9.8cqh,6.45cqw); --gap:1.52cqw }
   .wordmark { left:1.7% }
   .pick { height:min(8.15cqw,10cqh); font-size:min(3.35cqw,4.65cqh) }
-  .choices .event { font-size: 3.58cqw; border-width:max(2px,.46cqw) }
+  .choices .event { font-size:min(3.58cqw,4.07cqh); border-width:max(2px,.46cqw) }
   .choices .event-name { letter-spacing:0 }
   .chevron { right:4.2% }
 }
 @media (max-height: 565px) and (orientation:portrait) {
   .stage { --control:min(7cqh,11.4cqw) }
-  .choices { bottom:2.33%; height:46%; row-gap:1.04cqh }
+  .choices { bottom:2.33%; height:47%; row-gap:.86cqh }
   .choices .event { border-width:2px }
   #choose { font-size:3.85cqh }
   .wordmark { top:9.6%; width:38cqh }
@@ -981,6 +985,69 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
 .video-tools .icon {width:1em;height:1em}
 #angle {flex:1}
 #speed {width:4.57em}
+
+/* Tävling */
+#arena.competition:not([data-branch="5"]) ~ .toolbar .branch {
+  flex-direction:column; gap:.04em; font-size:calc(.39 * var(--control)); padding-inline:.9em;
+}
+@media (orientation:landscape) {
+  #arena.competition:not([data-branch="5"]) #instruction {left:55%;max-width:44%}
+  #arena.competition[data-phase="replay"] #instruction {font-size:min(2.84cqw,5.08cqh)}
+}
+#skip-parade, #parade-sound {
+  height:auto; min-height:2.28em; padding:.46em .92em .56em 1.15em;
+  font-size:max(15px,.84em); gap:.5em;
+}
+#parade-sound {margin-right:auto; padding-inline:.82em; background:#fff3bd; color:#153771}
+#skip-parade svg {width:.8em;height:.8em}
+#arena[data-phase="parade"] #controls {
+  bottom:3.4%;left:3.25%;right:3.25%;transform:none;width:auto;justify-content:flex-end;
+}
+#arena[data-phase="parade"] #instruction {color:#093d94}
+#parade-again {
+  display:flex; gap:.42em; justify-content:center; align-items:center;
+  color:#1554ab; border-radius:.9em; font-size:.95em; min-height:2em;
+}
+.competition-path {
+  list-style:none; padding:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:.35em; margin:.48em 0 .1em; font:400 1em/1.12 var(--display);
+}
+.competition-path li {
+  background:#e5f1ff; color:#204989; display:flex; flex-direction:column; align-items:center;
+  gap:.18em; border-radius:.88em; padding:.25em 0 .5em; position:relative;
+}
+.competition-path li[aria-current] {
+  background:#fff3c9; box-shadow:inset 0 0 0 .13em #ffbf26; color:#653607;
+}
+.competition-path .event-art {position:static;transform:none;width:66%;max-width:none;height:auto;margin-top:-.6em}
+.competition-path li span:last-of-type {font-size:.87em}
+.competition-path b {font-weight:400; color:#124caa; margin-top:.08em}
+.competition-path .completed {background:#dcf7f5}
+.competition-result .competition-path {margin:.94em 0 .88em}
+#modal.competition-result .record small {line-height:1.26; text-wrap:balance; margin-top:.38em}
+#modal.competition-result .competition-cup {width:3.9em;height:3.9em;filter:drop-shadow(0 .15em .06em #82411655)}
+#modal.competition-result .plain svg {width:1em;height:1em;vertical-align:-.13em}
+#modal.competition-result h2 {margin-bottom:.33em}
+@media (max-width:530px) and (orientation:portrait) {
+  #modal.competition-result {--pad:3.2vw;font-size:min(4.33vw,2.95dvh)}
+  .competition-path {gap:.22em}
+  .competition-path li span:last-of-type {font-size:.78em}
+}
+@media (max-height:750px) {
+  #modal.competition-result {font-size:min(4.33vw,2.95dvh,21px)}
+  #modal.competition-result .dialog-body {padding-block:3dvh 4dvh}
+  #modal.competition-result .competition-cup {width:2.75em;height:2.75em}
+  .competition-result .competition-path {margin:.58em 0}
+}
+@media (max-height:565px) and (orientation:landscape) {
+  #modal.competition-result {width:min(94%,146dvh);font-size:min(3.9dvh,17px)}
+  .competition-result .competition-path {margin:.58em 0 .36em}
+  .competition-path .event-art {width:4em}
+  #modal.competition-result .competition-cup {width:1.86em;height:1.86em;position:absolute;left:8%;top:5%}
+  #modal.competition-result .action {margin-top:.39em;min-height:2.1em}
+  #modal.competition-result .dialog-body {padding-block:2.11dvh 3.2dvh}
+  #modal.competition-result .plain {margin-top:.45em}
+}
 
 /* Fristående */
 .branch .stars:has([href="#music"]) svg {color:#dc317e}

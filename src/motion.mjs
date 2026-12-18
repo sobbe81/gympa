@@ -332,6 +332,86 @@ function run(t, vault = false) {
   return end;
 }
 
+// TM1 advances in a shallow V at the recording's 121 BPM. Alternate eight
+// travelling steps with eight shorter high steps to greet the stands.
+export const paradeDuration = 30;
+const marchTempo = 121 / 60;
+const marchSteps = 58;
+const footMarks = [0];
+for (let i = 0; i < marchSteps - 1; i++) {
+  const high = i < 48 && i % 16 >= 8;
+  footMarks.push(footMarks[i] + (high ? 0.06 : 0.22));
+}
+const marchDistance = footMarks.at(-1);
+const startZ = -4.85;
+export const saluteTime = marchSteps / marchTempo;
+export const paradeEndZ = startZ + marchDistance;
+function march(lane, time) {
+  const pulse = (time - 0.022) * marchTempo;
+  const n = Math.max(0, Math.min(marchSteps, pulse + 0.042 * sin(lane * 3.8)));
+  const step = Math.min(marchSteps - 1, Math.floor(n));
+  const u = n - step;
+  // Keep the supporting foot fixed while the hips ease between strides.
+  // Both feet start together and close on the last beat before the salute.
+  const plant = footMarks[step];
+  const from = footMarks[step - 1] ?? plant;
+  const to = footMarks[step + 1] ?? plant;
+  const along = plant + 0.5 * (u ** 2 * (to - plant) - (1 - u) ** 2 * (plant - from));
+  const walking = 1 - smooth(n, marchSteps - 1, marchSteps);
+  const inward = 0.19 * lane / marchDistance;
+  const stride = Math.hypot(1, inward);
+  const yaw = 90 + Math.atan(inward) / radians;
+  const heading = ry(-yaw);
+  const rock = walking * sin(n * PI);
+  const swing = walking * cos(n * PI);
+  const sway = 0.028 * rock;
+  const wave = pulse * PI + lane * 0.31;
+  const high = smooth(n % 16, 7, 9) * (1 - smooth(n % 16, 14, 16)) * (n < 48 ? 1 : 0);
+  const greet = high + smooth(n, marchSteps - 2, marchSteps);
+  const lookAcross = high * (n < 16 ? 14 : n < 32 ? -14 : lane * 7);
+  const p = shapeBody({
+    yaw, spin: 3 * walking, roll: 1.7 * rock,
+    turn: (90 - yaw) * 0.75 + 3 * sin(time * 3 + lane) + lookAcross,
+    look: 3 + 2 * cos(n * 2 * PI) * walking,
+    arm: [-7 - 27 * swing, 0], elbow: [15 - 5 * swing, 0], flare: 12,
+    offset: 10 * sin(n * 2 * PI) * walking,
+  });
+  p.root.set(8 + 1.37 * lane, 0, startZ - 0.36 * Math.abs(lane));
+  p.root.add(V(along * stride, 0, sway).applyQuaternion(heading));
+  let height = mix(0.743 + 0.017 * sin(u * PI) ** 2, 0.763, 1 - walking);
+  for (const [i, limb] of p.side.entries()) {
+    const planted = step % 2 === i;
+    const where = planted ? plant : mix(from, to, smooth(u));
+    const lift = planted ? 0 : sin(u * PI) ** 2 * walking;
+    limb.ankle = V((where - along) * stride, S.sole + (0.12 + 0.075 * high) * lift, sides[i] * S.pelvis - sway)
+      .applyQuaternion(heading);
+    limb.foot = heading.clone().multiply(rz(-lift * (19 + 17 * cos(u * PI))));
+    const d = limb.ankle.clone().sub(limb.hip);
+    height = Math.min(height, d.y + sqrt((S.thigh + S.shin) ** 2 - d.x ** 2 - d.z ** 2));
+  }
+  p.root.y = height;
+  for (const limb of p.side) {
+    limb.ankle.y -= height;
+    limb.knee = bend(limb.hip, limb.ankle, V(1).applyQuaternion(heading), S.thigh, S.shin);
+  }
+  const [free, raised] = p.side;
+  const target = V(0.198, 0.546 + 0.04 * cos(wave), -0.39 - 0.081 * sin(wave));
+  solveArm(raised, target.applyQuaternion(heading), V(-0.2, -1, -0.4).applyQuaternion(heading));
+  p.flag = {
+    grip: plus(raised.wrist, raised.hand, 0, -0.046, 0),
+    tilt: -0.19 * sin(wave - 0.43),
+    wave,
+  };
+  if (greet) {
+    const hello = V(0.084, 0.54, 0.39 + 0.043 * sin(1.7 * wave)).applyQuaternion(heading);
+    const reach = free.wrist.clone().lerp(hello, greet);
+    reach.add(V(0.16, 0, 0.06).applyQuaternion(heading).multiplyScalar(4 * greet * (1 - greet)));
+    solveArm(free, reach, V(-0.11, -1, 0.75).applyQuaternion(heading));
+    free.hand.slerp(heading.multiply(rz(179)).multiply(rx(24 * sin(1.7 * wave))), greet);
+  }
+  return p;
+}
+
 function blendAnatomy(a, b, t) {
   if (t >= 1) return;
   // Interpolate rotations, not endpoints: both links retain their exact
@@ -862,6 +942,8 @@ export function sample(clip, u = 0) {
   let p;
   const t = bound(u);
   switch (clip.kind) {
+    case 'march':
+      return march(clip.lane, u);
     case 'dance':
       return dancePose(clip, t);
     case 'fall':

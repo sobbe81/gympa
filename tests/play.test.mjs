@@ -29,11 +29,11 @@ after(async () => {
 
 // Drive animation frames at a fixed 20 Hz. This tests the real user
 // interface on slow and fast machines, even for the minified offline build.
-async function openGame(t, width = 938, height = 560, touch = false, init) {
+async function openGame(t, width = 938, height = 560, touch = false, init, reducedMotion = 'reduce') {
   const page = await browser.newPage({
     viewport: { width, height },
     hasTouch: touch,
-    reducedMotion: 'reduce',
+    reducedMotion,
   });
   // SwiftShader may still be drawing many simulated frames when the next
   // locator runs in headless Chromium. In-game deadlines use advance(), not
@@ -53,6 +53,16 @@ async function openGame(t, width = 938, height = 560, touch = false, init) {
     assert.deepEqual(errors, []);
   });
   await page.addInitScript(() => {
+    // Keep sound controls, scheduling and the native media clock testable
+    // without sending a burst of accelerated game sounds to the speakers.
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (target, ...args) {
+      if (target === this.context.destination) return target;
+      return connect.call(this, target, ...args);
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+      for (const media of document.querySelectorAll('audio,video')) media.volume = 0;
+    });
     let clock = 5000,
       id = 0;
     const queue = new Map();
@@ -75,11 +85,12 @@ async function openGame(t, width = 938, height = 560, touch = false, init) {
   if (init) await page.addInitScript(init);
   await page.goto(url);
   await page.evaluate(() => window.Gymnast.ready);
+  assert.deepEqual(await page.locator('audio').evaluateAll((nodes) => nodes.map((a) => a.volume)), [0, 0]);
   return page;
 }
 const current = (p) => p.locator('#arena').getAttribute('data-phase');
 const stars = (p) => p.locator('.branch .earned').count();
-const skip = (p, ms) => p.evaluate((ms) => window.advance(ms), ms);
+const skip = (p, ms, interval) => p.evaluate(([ms, interval]) => window.advance(ms, null, interval), [ms, interval]);
 async function until(p, selector, limit = 6200) {
   const phase = await p.evaluate(([ms, s]) => window.advance(ms, s), [limit, selector]);
   assert.ok(await p.locator(selector).count(), selector + ' saknas i ' + phase);
@@ -125,6 +136,7 @@ test('klubb, gymnastval, ljud, hjälp, lokala inställningar och tangentbord', a
   assert.match(await p.getAttribute('#sound', 'aria-label'), /Slå på/);
   await p.click('#help');
   assert.equal(await p.locator('.rule').count(), 4);
+  assert.match(await p.textContent('#modal'), /30 sekunders defilering/);
   await p.click('#understood');
   await p.click('#trophies');
   assert.equal(await p.locator('.locked').count(), 4);
@@ -283,6 +295,9 @@ test('fritt hopp, egen skruv i luften och paus när fönstret lämnas', async (t
 });
 async function playBalance(p, level = 0, tap = false) {
   await start(p, 2, level, tap);
+  await holdBalance(p, tap);
+}
+async function holdBalance(p, tap = false) {
   await phase(p, 'balance');
   let held = '';
   for (let j = 0; j < 330 && (await current(p)) === 'balance'; j++) {
@@ -374,10 +389,10 @@ test('minnesläge när webbläsaren spärrar lagring', async (t) => {
   assert.equal(await p.textContent('#custom span'), 'Skapa egen');
 });
 // Media playback is native. Only the renderer uses the synthetic clock.
-const waitForMusic = (p, after) => p.waitForFunction((start) => {
-  const music = document.querySelector('#dance-audio');
+const waitForMusic = (p, after, id = 'dance-audio') => p.waitForFunction(([start, id]) => {
+  const music = document.getElementById(id);
   return !music.paused && !music.seeking && music.currentTime > start;
-}, after, { polling: 25 });
+}, [after, id], { polling: 25 });
 
 test('fristående använder filmens ljudklocka, spelar till slut och lämnar stjärnorna ifred', async (t) => {
   const p = await openGame(t, 1024, 768, true);
@@ -513,6 +528,11 @@ test('kontroller ryms i mobil, surfplatta, dator och bredbild', async (t) => {
   const errors = [];
   for (const stage of [
     'menu',
+    'parade',
+    'competition-ready',
+    'competition-hold',
+    'competition-result',
+    'competition-finale',
     'dance-ready',
     'dance',
     'setup',
@@ -524,7 +544,26 @@ test('kontroller ryms i mobil, surfplatta, dator och bredbild', async (t) => {
     'longest',
     'route',
   ]) {
-    if (stage === 'dance-ready') await p.click('[data-event="4"]');
+    if (stage === 'parade') await p.click('[data-event="5"]');
+    if (stage === 'competition-ready') await p.click('#skip-parade');
+    if (stage === 'competition-hold') {
+      await p.click('#start');
+      for (let i = 0; i < 2; i++) {
+        await p.click('#now');
+        await phase(p, 'result');
+        await p.click('#next-event');
+      }
+      await phase(p, 'balance');
+    }
+    if (stage === 'competition-result') await phase(p, 'result');
+    if (stage === 'competition-finale') {
+      await p.click('#next-event');
+      await phase(p, 'result');
+    }
+    if (stage === 'dance-ready') {
+      await p.click('#menu-link');
+      await p.click('[data-event="4"]');
+    }
     if (stage === 'dance') {
       await p.click('#start');
       await p.click('#video');
@@ -614,6 +653,15 @@ test('kontroller ryms i mobil, surfplatta, dator och bredbild', async (t) => {
           const name = el.querySelector('.event-name').getBoundingClientRect();
           const chevron = el.querySelector('.chevron').getBoundingClientRect();
           if (name.right > chevron.left) issue.push(el.textContent.trim() + ' överlappar pilen');
+          const button = el.getBoundingClientRect();
+          if (name.top < button.top || name.bottom > button.bottom) issue.push('Grenens namn får inte plats');
+        }
+        for (const item of document.querySelectorAll('.competition-path li')) {
+          if (item.offsetWidth && item.scrollWidth > item.clientWidth + 1) issue.push('Grentext för bred');
+        }
+        const dialog = document.querySelector('.competition-result[open]');
+        if (dialog && dialog.scrollHeight > dialog.clientHeight + 1) {
+          issue.push('Tävlingsresultatet kräver skrollning');
         }
         return issue;
       });
@@ -733,7 +781,7 @@ test('egen gymnast på iPad, byta lagkamrat, redigera, ångra och spela med samm
   assert.equal(await p.textContent('#score'), '3');
 });
 
-test('studsmattans tangent och tidtagning fungerar även med en äldre skadad profil', async (t) => {
+test('trampolinens tangent och tidtagning fungerar även med en äldre skadad profil', async (t) => {
   const p = await openGame(t, 820, 1180, false, () => {
     localStorage.setItem(
       'gympastjarnan-1',
@@ -823,7 +871,7 @@ test('handstående slutar med ett fall så fort stjärnan går utanför', async 
   assert.match(await p.textContent('#instruction'), /Fall/);
 });
 
-test('studsmatta, ändra alla tre hopp, nå tolv stjärnor och se om serien', async (t) => {
+test('trampolin, ändra alla tre hopp, nå tolv stjärnor och se om serien', async (t) => {
   const p = await openGame(t, 1024, 768, true, () => {
     if (!localStorage.getItem('gympastjarnan-1')) {
       const r = [{ stars: 3, points: 258 }];
@@ -891,7 +939,7 @@ test('studsmatta, ändra alla tre hopp, nå tolv stjärnor och se om serien', as
   assert.ok(await p.isVisible('#perform'));
 });
 
-test('fria val i luften på studsmatta, kontroll på sista landningen och nytt försök', async (t) => {
+test('fria val i luften på trampolin, kontroll på sista landningen och nytt försök', async (t) => {
   const p = await openGame(t, 390, 844, true);
   await start(p, 3, 0, true, 'free');
   await timeAction(p, 'Hoppa!', true);
@@ -971,7 +1019,7 @@ test('Svår på matta ger två sekunder per val, även efter paus, med fall vid 
   assert.equal(await countdown(p), '2,0 s');
   assert.ok(await p.isHidden('#choice-timer.urgent'));
   // Even if only a few frames are drawn, the timer should not get longer.
-  await p.evaluate(() => window.advance(1300, null, 260));
+  await skip(p, 1300, 260);
   assert.equal(await countdown(p), '0,7 s');
   assert.ok(await p.isVisible('#choice-timer.urgent'));
   await skip(p, 700);
@@ -1026,7 +1074,7 @@ test('Svårt hopp, val i luften har egna klockor, sena eller snabba val och en l
   assert.equal(await p.textContent('.result-list'), 'Sträckt volt framåt med helskruv');
 });
 
-test('Svår på studsmatta, missad riktning och nio val med tangentbord utan gamla tidsgränser', async (t) => {
+test('Svår på trampolin, missad riktning och nio val med tangentbord utan gamla tidsgränser', async (t) => {
   const p = await openGame(t);
   await start(p, 3, 2, false, 'free');
   await timeAction(p, 'Hoppa!');
@@ -1057,6 +1105,212 @@ test('Svår på studsmatta, missad riktning och nio val med tangentbord utan gam
 });
 
 const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('gympastjarnan-1')));
+
+test('Tävling med egen gymnast, defilering, alla fyra grenar, repriser och sparad totalsumma', async (t) => {
+  const p = await openGame(t, 1024, 768, true, () => {
+    if (localStorage.getItem('gympastjarnan-1')) return;
+    localStorage.setItem('gympastjarnan-1', JSON.stringify({
+      id: 3, avatar: { name: 'Kim', cut: 4, hair: 7, glasses: true },
+      floor: [{ kind: 'wheel' }], vault: { kind: 'vault', shape: 'pike', twist: 1 },
+      bounces: [{ shape: 'straddle' }], level: ['Svår', 'Lätt', 'Lätt', 'Svår'],
+      roundScores: [[265], [251], [], [214, 249]], competitionBest: [1201, -3, '600'],
+    }));
+  }, 'no-preference');
+  await p.keyboard.press('6');
+  assert.equal(await current(p), 'parade');
+  assert.match(await p.textContent('#instruction'), /TM1/);
+  const music = p.locator('#parade-audio');
+  await waitForMusic(p, 0.05, 'parade-audio');
+  assert.ok(await music.evaluate((a) => !a.muted && Math.abs(a.duration - 30) < 0.05));
+  await skip(p, 2300);
+  assert.equal(await current(p), 'parade');
+  await p.keyboard.press('p');
+  assert.ok(await music.evaluate((a) => a.paused));
+  assert.match(await p.textContent('.pause-copy'), /Defileringen/);
+  await skip(p, 5800);
+  assert.equal(await current(p), 'parade');
+  await p.tap('#resume');
+  await waitForMusic(p, 2.26, 'parade-audio');
+  await skip(p, 27500, 100);
+  assert.equal(await current(p), 'parade');
+  await phase(p, 'ready', 450);
+  assert.ok(await music.evaluate((a) => a.paused));
+  assert.deepEqual(await p.locator('.competition-path li').allTextContents(),
+    ['Matta', 'Hopp', 'Handstående', 'Trampolin']);
+  await p.tap('[data-level="1"]');
+  await p.tap('#parade-again');
+  assert.equal(await current(p), 'parade');
+  await waitForMusic(p, 0.05, 'parade-audio');
+  assert.ok(await music.evaluate((a) => a.currentTime < 1));
+  await p.tap('#skip-parade');
+  assert.ok(await music.evaluate((a) => a.paused));
+  assert.equal(await p.getAttribute('[data-level="1"]', 'aria-pressed'), 'true');
+  await p.tap('#start');
+  const scores = [];
+  for (const [i, actions] of [
+    ['Rondat', 'Flickis', 'Grupperad salto', 'Landa!'],
+    ['Hoppa!', 'Helskruv', 'Landa!'],
+    [],
+    ['Stjärnhopp', 'Grupperad volt', 'Grupperad salto', 'Landa!'],
+  ].entries()) {
+    assert.equal(await p.getAttribute('#arena', 'data-branch'), String(i));
+    assert.match(await p.textContent('.branch'), new RegExp((i + 1) + '/4'));
+    if (i === 2) await holdBalance(p, true);
+    else for (const name of actions) await timeAction(p, name, true);
+    await phase(p, 'result');
+    const data = await saved(p);
+    const points = data.results[i][1].points;
+    assert.ok(points > 0 && points <= 300);
+    scores.push(points);
+    const sum = scores.reduce((a, b) => a + b, 0);
+    assert.match(await p.textContent('.record'), new RegExp('Totalt ' + sum + ' poäng'));
+    assert.deepEqual(data.competitionBest, [0, i < 3 ? 0 : sum, 0]);
+    if (i === 0 || i === 3) {
+      await p.tap('#replay');
+      await skip(p, 700);
+      assert.equal(await current(p), 'replay');
+      await p.tap('#angle');
+      await p.tap('#back-result');
+      assert.equal(await current(p), 'result');
+    }
+    assert.deepEqual(await p.locator('.competition-path b').allTextContents(), scores.map((s) => s + ' p'));
+    if (i < 3) await p.tap('#next-event');
+  }
+  assert.equal(await p.textContent('#modal-heading'), 'Tävlingen är klar!');
+  assert.match(await p.textContent('.record'), /Nytt tävlingsrekord/);
+  assert.match(await p.textContent('#modal'), /låst upp Min show/);
+  // The extra line about the newly unlocked show must leave both buttons visible.
+  for (const [width, height] of [[320, 480], [480, 480], [568, 320], [640, 640], [920, 600], [1280, 720], [1024, 768]]) {
+    await p.setViewportSize({ width, height });
+    const fits = await p.locator('#modal').evaluate((el) => el.scrollHeight <= el.clientHeight + 1);
+    assert.ok(fits, 'Tävlingsresultatet kräver skrollning vid ' + width + '×' + height);
+  }
+  assert.equal(await p.locator('#next-event').count(), 0);
+  const data = await saved(p);
+  assert.equal(data.id, 3);
+  assert.deepEqual(data.level, ['Svår', 'Lätt', 'Lätt', 'Svår']);
+  assert.deepEqual(data.roundScores, [[265], [251], [], [214, 249]]);
+  assert.deepEqual(data.floor, [{ kind: 'wheel' }]);
+  assert.equal(data.vault.shape, 'pike');
+  assert.equal(data.bounces[0].shape, 'straddle');
+  await p.tap('#again');
+  assert.equal(await current(p), 'parade');
+  await p.tap('#home');
+  assert.equal(await p.textContent('#score'), '12');
+  assert.ok(await p.isVisible('#show'));
+  await p.reload();
+  await p.tap('#trophies');
+  assert.match(await p.textContent('#modal'), new RegExp('TävlingsrekordMedel ' + data.competitionBest[1] + ' p'));
+  await p.tap('.dismiss');
+  await p.tap('[data-event="5"]');
+  await p.keyboard.press('Space');
+  assert.equal(await p.textContent('#best'), 'Rekord ' + data.competitionBest[1] + ' p');
+  await p.tap('[data-level="2"]');
+  assert.equal(await p.textContent('#best'), '');
+});
+
+test('avstängt ljud gäller under defileringen och hela tävlingen', async (t) => {
+  const p = await openGame(t, 844, 390, true, () => {
+    const oscillator = AudioContext.prototype.createOscillator;
+    window.tones = 0;
+    AudioContext.prototype.createOscillator = function () {
+      window.tones++;
+      return oscillator.call(this);
+    };
+  });
+  await p.tap('[data-event="5"]');
+  await skip(p, 350);
+  await waitForMusic(p, 0.05, 'parade-audio');
+  assert.equal(await p.evaluate(() => window.tones), 0);
+  await p.tap('#sound');
+  const music = p.locator('#parade-audio');
+  assert.ok(await music.evaluate((a) => a.paused && a.muted));
+  assert.ok(await p.isVisible('#parade-sound'));
+  await p.tap('#skip-parade');
+  await p.tap('#parade-again');
+  assert.ok(await music.evaluate((a) => a.paused && a.muted));
+  await p.tap('#skip-parade');
+  await p.tap('#start');
+  for (let i = 0; i < 4; i++) {
+    await phase(p, 'result');
+    if (i < 3) await p.tap('#next-event');
+  }
+  assert.equal(await p.evaluate(() => window.tones), 0);
+  assert.equal(await p.locator('#dance-audio').evaluate((audio) => audio.muted && audio.paused), true);
+  assert.equal((await saved(p)).sound, false);
+  await p.tap('#menu-link');
+  await p.reload();
+  assert.equal(await p.getAttribute('#sound', 'aria-label'), 'Slå på ljudet');
+});
+
+test('blockerad musik kan startas med ett nytt tryck och följer defileringens tid', async (t) => {
+  const p = await openGame(t, 320, 480, true, () => {
+    const play = HTMLMediaElement.prototype.play;
+    let first = true;
+    HTMLMediaElement.prototype.play = function () {
+      if (first && this.id === 'parade-audio') {
+        first = false;
+        return Promise.reject(new DOMException('Playback blocked', 'NotAllowedError'));
+      }
+      return play.call(this);
+    };
+  });
+  const music = p.locator('#parade-audio');
+  await p.tap('[data-event="5"]');
+  assert.equal(await p.textContent('#parade-sound'), 'Spela musik');
+  await skip(p, 1500);
+  await p.tap('#parade-sound');
+  await waitForMusic(p, 1.5, 'parade-audio');
+  assert.ok(await p.isHidden('#parade-sound'));
+  await p.tap('#sound');
+  await skip(p, 20600, 200);
+  assert.equal(await p.textContent('#parade-sound'), 'Slå på ljudet');
+  await p.tap('#parade-sound');
+  await waitForMusic(p, 22.1, 'parade-audio');
+  assert.ok(await music.evaluate((a) => !a.muted && a.currentTime < 23));
+  await p.tap('#home');
+  assert.ok(await music.evaluate((a) => a.paused));
+  assert.ok(await p.locator('#dance-audio').evaluate((a) => a.paused));
+});
+
+test('Tävling utan WebGL, omstart, fall och tidigare rekord', async (t) => {
+  const p = await openGame(t, 390, 844, true, () => {
+    const native = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === 'webgl2' ? null : native.call(this, type, ...args);
+    };
+    localStorage.setItem('gympastjarnan-1', JSON.stringify({ competitionBest: [973, 0, 0] }));
+  });
+  await p.tap('[data-event="5"]');
+  assert.equal(await p.getAttribute('#action', 'data-graphics'), 'canvas');
+  await skip(p, 29900, 100);
+  assert.equal(await current(p), 'parade');
+  await phase(p, 'ready', 250);
+  await p.tap('#start');
+  await p.tap('#now');
+  await phase(p, 'result');
+  await p.tap('#next-event');
+  await p.tap('#pause');
+  await p.tap('#restart');
+  assert.equal(await current(p), 'parade');
+  await p.keyboard.press('Enter');
+  await p.keyboard.press('Space');
+  assert.equal(await p.getAttribute('#arena', 'data-branch'), '0');
+  for (let i = 0; i < 4; i++) {
+    await phase(p, 'result', 6900);
+    assert.deepEqual(await p.locator('.competition-path b').allTextContents(), Array(i + 1).fill('0 p'));
+    if (i < 3) await p.tap('#next-event');
+  }
+  assert.match(await p.textContent('.record'), /Totalt 0 poäng.*973 p/);
+  assert.deepEqual((await saved(p)).competitionBest, [973, 0, 0]);
+  await p.tap('#menu-link');
+  assert.equal(await p.textContent('#score'), '0');
+  assert.equal(await p.evaluate(() => document.activeElement.dataset.event), '5');
+  await p.tap('[data-event="0"]');
+  assert.equal(await p.getAttribute('[data-mode="rounds"]', 'aria-pressed'), 'true');
+  assert.equal(await p.locator('.competition-path:visible').count(), 0);
+});
+
 async function openCourse(p, index) {
   await p.tap('[data-event="' + index + '"]');
   assert.deepEqual(await p.locator('[data-mode]').allTextContents(), ['Banor', 'Kör fritt', 'Planera varv']);
@@ -1214,12 +1468,14 @@ test('Banor kräver rätt riktning, hopp och skruv, även när valet görs i luf
 for (const [branchIndex, name] of [
   [0, 'Matta'],
   [1, 'Hopp'],
-  [3, 'Studsmatta'],
+  [3, 'Trampolin'],
 ]) {
   test('Hela banan i ' + name + ' går att klara från första valet till pokalen', async (t) => {
     const p = await openGame(t, 1024, 768, true);
     const lane = courses[branchIndex];
+    assert.equal(await p.textContent('[data-event="' + branchIndex + '"] .event-name'), name);
     await openCourse(p, branchIndex);
+    assert.equal(await p.textContent('.branch span'), name);
     for (const [index, round] of lane.entries()) {
       const { plan, seconds } = round;
       const expected = [...plan.map((m) => describe(m)), 'Landa'].join(' → ');

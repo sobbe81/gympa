@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'tm1-'));
 const compiled = await build({
   entryPoints: [join(root, 'scripts/studio.mjs')],
-  loader: { '.bin': 'binary' },
+  loader: { '.bin': 'binary', '.woff2': 'binary' },
   write: false,
   bundle: true,
 });
@@ -23,7 +23,7 @@ try {
     if (m.type() === 'error') console.warn(m.text());
   });
   await p.addScriptTag({ content: compiled.outputFiles[0].text });
-  for (const name of ['gymnaster', 'portratt', 'grenar-tm1', 'fristaende', 'ovningar', 'frisyrer']) {
+  for (const name of ['gymnaster', 'portratt', 'grenar-tm1', 'fristaende', 'tavling', 'ovningar', 'frisyrer']) {
     if (process.argv[2] && process.argv[2] !== name) continue;
     const uri = await p.evaluate((name) => window.paint(name), name);
     const png = join(dir, name + '.png');

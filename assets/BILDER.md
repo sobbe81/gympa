@@ -12,6 +12,12 @@ Dräktens mönster är ritat i kod efter familjens foto. Det har svart grund, et
 
 De tre påhittade gymnasterna och spelarens egen gymnast är byggda i [athlete.mjs](../src/athlete.mjs). Menyernas [gymnaster](gymnaster.webp), [porträtt](portratt.webp), [fyra grenar](grenar-tm1.webp), [frisyrer](frisyrer.webp) och [rörelsebilder](ovningar.webp) renderas av [portraits.mjs](../scripts/portraits.mjs) från samma tredimensionella modeller. [Porträttvyn](../src/portrait.mjs) skapar spelarens egna bilder lokalt i webbläsaren.
 
+## Tävling
+
+[Menybilden](tavling.webp) visar Mira, Ayla och Leo med samma flagga som i defileringen. [Gången och hälsningen](../src/motion.mjs) är animerade i kod. [Flaggorna och lagets uppställning](../src/parade.mjs) används i både 3D och Canvas. Kör `npm run art -- tavling` för att skapa om bilden.
+
+[Defileringsmusiken](defilering.m4a) är de första 30 sekunderna av musiken i den egna inspelningen, med tystnaden i början bortklippt och en kort uttoning i slutet. Bara detta utdrag följer med i spelet.
+
 ## Fristående
 
 [Menybilden](fristaende.webp) är renderad från balansställningen 4,7 sekunder in i programmet. Kör `npm run art -- fristaende` för att skapa om den.

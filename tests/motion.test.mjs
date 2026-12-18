@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Vector3 } from 'three';
-import { sample, danceClip, sizes, floorY, finalYaw, LAND_HEIGHT, TRAMP_HEIGHT } from '../src/motion.mjs';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { sample, danceClip, sizes, floorY, finalYaw, LAND_HEIGHT, TRAMP_HEIGHT, paradeDuration } from '../src/motion.mjs';
+import { flagHeight, flagTop, flagWidth, flutter, paradeFrame } from '../src/parade.mjs';
+import { framing } from '../src/view.mjs';
 import { sections, timeText } from '../src/dance.mjs';
 import { courses, readRoundScores } from '../src/rounds.mjs';
 import {
@@ -256,10 +258,92 @@ test('fristående följer balans, hjulning, grodstående, skruvhopp och avslutni
   assert.deepEqual(at(4.7), balance);
 });
 
+function placeCamera(camera, params, aspect, shiftX = 0) {
+  const { x, y, z, azimuth, altitude, extra, shift, depth } = params;
+  const forward = depth * Math.cos(altitude);
+  camera.fov = (Math.atan(Math.tan((19 * Math.PI) / 180) * extra) * 360) / Math.PI;
+  camera.setViewOffset(aspect, 1, aspect * shiftX, shift, aspect, 1);
+  camera.position.set(
+    x + Math.sin(azimuth) * forward,
+    y + depth * Math.sin(altitude),
+    z + Math.cos(azimuth) * forward
+  );
+  camera.lookAt(x, y, z);
+  camera.updateMatrixWorld();
+}
+
+test('TM1 marscherar i takt med stadiga fotisättningar och viftar med flaggorna', () => {
+  assert.equal(paradeDuration, 30);
+  for (const lane of [0, -1, 1, -2, 2]) {
+    const clip = { kind: 'march', lane };
+    const first = sample(clip, 0), last = sample(clip, paradeDuration);
+    assert.ok(last.root.z - first.root.z > 7);
+    for (const t of [0, 10, 20]) {
+      assert.ok(sample(clip, t + 10).root.z - sample(clip, t).root.z > 1.5);
+    }
+    near(last.side[0].ankle.y, last.side[1].ankle.y);
+    const tilt = [];
+    let planted;
+    for (let i = 0; i <= 120 * paradeDuration; i++) {
+      const p = sample(clip, i / 120);
+      near(p.root.y + floorY(p), 0);
+      near(p.side[1].wrist.distanceTo(p.flag.grip), 0.046);
+      tilt.push(p.flag.tilt);
+      for (const l of p.side) {
+        near(l.hip.distanceTo(l.knee), sizes.thigh);
+        near(l.knee.distanceTo(l.ankle), sizes.shin);
+        near(l.shoulder.distanceTo(l.elbow), sizes.arm);
+        near(l.elbow.distanceTo(l.wrist), sizes.forearm);
+        const foot = world(p, l.ankle);
+        if (foot.y > sizes.sole + 1e-8) continue;
+        if (planted?.limb === p.side.indexOf(l)) near(foot.distanceTo(planted.at), 0, 0.0001);
+        planted = { limb: p.side.indexOf(l), at: foot };
+      }
+    }
+    assert.ok(Math.max(...tilt) - Math.min(...tilt) > 0.32);
+  }
+});
+
+test('hela laget och de separata flaggorna ryms vid defilering och tävlingsstart', () => {
+  const camera = new PerspectiveCamera();
+  const avatar = { name: 'Kim' };
+  for (const aspect of [390 / 844, 768 / 1024, 1, 4 / 3, 16 / 9, 2.4]) {
+    for (const [ready, reduced] of [[false, false], [false, true], [true, false], [true, true]]) {
+      for (let i = 0; i <= 30 * paradeDuration; i++) {
+        const state = { clip: { ready, reduced }, id: 3, avatar, time: i / 30, bottom: 0.56 };
+        const frame = paradeFrame(state, aspect);
+        const { members } = frame;
+        assert.ok(members.length >= 3);
+        assert.equal(members[0].avatar, avatar);
+        assert.equal(new Set(members.map((m) => m.id)).size, members.length);
+        placeCamera(camera, framing(frame, members[0].pose, aspect), aspect, frame.shiftX);
+        const edges = members.map(({ pose: p }) => {
+          const { grip, tilt, wave } = p.flag;
+          const top = new Vector3(0, flagTop + 0.075, 0);
+          const corners = [top];
+          for (const u of [0, 1]) for (const v of [0, 1]) {
+            corners.push(new Vector3(-u * flagWidth, flagTop - v * flagHeight + flutter(u, wave), 0));
+          }
+          const xs = corners.map((corner) => {
+            const pt = corner.applyAxisAngle(new Vector3(0, 0, 1), tilt).add(grip).add(p.root).project(camera);
+            assert.ok(pt.x > -1 && pt.x < (ready && aspect > 1 ? -0.1 : 1), 'flagga utanför bild');
+            assert.ok((1 - pt.y) * 0.5 > 0.10, 'flagga bakom knapparna');
+            return pt.x;
+          });
+          for (const l of p.side) {
+            const footY = (1 - world(p, l.ankle).project(camera).y) * 0.5;
+            assert.ok(footY < (ready && aspect <= 1 ? state.bottom : 0.89));
+          }
+          return [Math.min(...xs), Math.max(...xs)];
+        }).sort((a, b) => a[0] - b[0]);
+        for (let j = 1; j < edges.length; j++) assert.ok(edges[j - 1][1] < edges[j][0], 'flaggorna går ihop');
+      }
+    }
+  }
+});
+
 test('kameran rymmer hela rörelsen mellan spelfältets kontroller', async () => {
-  const { framing } = await import('../src/view.mjs');
   const { extremities } = await import('../src/motion.mjs');
-  const { PerspectiveCamera } = await import('three');
   const camera = new PerspectiveCamera();
   const clips = [
     { kind: 'run', vault: true },
@@ -291,17 +375,7 @@ test('kameran rymmer hela rörelsen mellan spelfältets kontroller', async () =>
           p,
           aspect
         );
-        const { x, y, z, azimuth, altitude, extra, shift, depth } = params;
-        const forward = depth * Math.cos(altitude);
-        camera.fov = (Math.atan(Math.tan((19 * Math.PI) / 180) * extra) * 360) / Math.PI;
-        camera.setViewOffset(aspect, 1, 0, shift, aspect, 1);
-        camera.position.set(
-          x + Math.sin(azimuth) * forward,
-          y + depth * Math.sin(altitude),
-          z + Math.cos(azimuth) * forward
-        );
-        camera.lookAt(x, y, z);
-        camera.updateMatrixWorld();
+        placeCamera(camera, params, aspect);
         const all = [p.face];
         for (const limb of p.side)
           all.push(limb.wrist, limb.ankle, limb.knee, limb.elbow, ...Object.values(extremities(limb)));
@@ -355,7 +429,7 @@ test('fall börjar i den sista spelade ställningen och slutar på underlaget', 
   }
 });
 
-test('studsmattans duk, vändningar och avstamp följer varandra i en hel serie', async () => {
+test('trampolinens duk, vändningar och avstamp följer varandra i en hel serie', async () => {
   const { BED_DIP, BED_HEIGHT, BED_X, bounceDeparture, bounceTouch } = await import('../src/motion.mjs');
   const { teamBounces, validBounces } = await import('../src/program.mjs');
   const wind = makeClip({ kind: 'windup' });

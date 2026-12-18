@@ -13,6 +13,7 @@ import {
 import { makeAthlete, discardAthlete } from './athlete.mjs';
 import { appearanceKey } from './look.mjs';
 import { makeHall } from './hall.mjs';
+import { paradeFrame, flagMaker } from './parade.mjs';
 import { sample, distances, smooth, extremities, danceCentre, BED_HEIGHT } from './motion.mjs';
 
 export const cameras = ['Följ', 'Från sidan', 'Snett framifrån', 'Uppifrån', 'Andra sidan'];
@@ -253,7 +254,9 @@ export function makeView(canvas, emblem, settings = {}) {
   const light = lightRig(scene, shadows);
   const hall = makeHall(scene, emblem);
   const actors = [],
-    partners = [];
+    partners = [],
+    flags = [];
+  let makeFlag;
   const spot = flat(0x001441, { transparent: true, opacity: 0.36, map: radialShade(), depthWrite: false });
   const teammates = [0, 1].map((i) => {
     const foot = mesh(scene, new PlaneGeometry(0.864, 0.537), spot, 14.61 + i * 0.916, -0.138, -3.04);
@@ -284,14 +287,27 @@ export function makeView(canvas, emblem, settings = {}) {
     const W = Math.round(w * scale),
       H = Math.round(h * scale);
     if (canvas.width !== W || canvas.height !== H) renderer.setSize(W, H, false);
-    const p = sample(clip, t);
-    const gymnast = actor(id, state.avatar);
-    actors.forEach((g, i) => (g.root.visible = i === id));
-    gymnast.set(p, time);
-
     const aspect = w / h;
-    const { x, y, z, azimuth, altitude, extra, shift, depth } = framing(state, p, aspect);
-    hall.set(branch, p, azimuth, altitude);
+    const parade = clip.kind === 'parade' ? paradeFrame(state, aspect) : null;
+    const p = parade ? parade.members[0].pose : sample(clip, t);
+    actors.forEach((g) => (g.root.visible = false));
+    flags.forEach((flag) => (flag.root.visible = false));
+    if (parade) {
+      makeFlag ??= flagMaker(scene);
+      parade.members.forEach(({ id, avatar, pose }, i) => {
+        const gymnast = actor(id, avatar);
+        const flag = flags[i] ??= makeFlag();
+        gymnast.root.visible = flag.root.visible = true;
+        gymnast.set(pose, time);
+        flag.set(pose);
+      });
+    } else {
+      const gymnast = actor(id, state.avatar);
+      gymnast.root.visible = true;
+      gymnast.set(p, time);
+    }
+    const { x, y, z, azimuth, altitude, extra, shift, depth } = framing(parade ?? state, p, aspect);
+    hall.set(branch, p, azimuth, altitude, parade?.members);
     // In the bird’s-eye replay the lens can rise above the ceiling.
     // Clip the roof, lights and girders while retaining the whole jump.
     camera.near = altitude > 0.88 ? Math.max(0.04, depth - 3) : 0.04;
@@ -300,7 +316,7 @@ export function makeView(canvas, emblem, settings = {}) {
     // through the equipment along the opposite wall.
     camera.fov = (Math.atan(Math.tan((19 * Math.PI) / 180) * extra) * 360) / Math.PI;
     camera.aspect = aspect;
-    camera.setViewOffset(W, H, 0, Math.round(H * shift), W, H);
+    camera.setViewOffset(W, H, Math.round(W * (parade?.shiftX ?? 0)), Math.round(H * shift), W, H);
     camera.updateProjectionMatrix();
     camera.position.set(
       x + Math.sin(azimuth) * forward,
@@ -308,8 +324,16 @@ export function makeView(canvas, emblem, settings = {}) {
       z + Math.cos(azimuth) * forward
     );
     camera.lookAt(x, y, z);
-    light.target.position.set(x, 0.67, z);
-    light.position.set(x + 3.1, 7.56, z + 3.8);
+    const lightZ = parade ? p.root.z : z;
+    light.target.position.set(x, 0.67, lightZ);
+    light.position.set(x + 3.1, 7.56, lightZ + 3.8);
+    // Cover the outer lanes as the whole team crosses the floor.
+    const shadowCamera = light.shadow.camera;
+    const zoom = parade ? 0.6 : 1;
+    if (shadowCamera.zoom !== zoom) {
+      shadowCamera.zoom = zoom;
+      shadowCamera.updateProjectionMatrix();
+    }
     // The other two members of TM 1 cheer at the end of the runway.
     partners.forEach((g) => (g.root.visible = false));
     for (let i = 0; i < 2; i++) {

@@ -14,6 +14,7 @@ import {
 } from './motion.mjs';
 import { framing } from './view.mjs';
 import { customColors, hex } from './look.mjs';
+import { flagHeight, flagTop, flagWidth, flutter, paintFlag, paradeFrame } from './parade.mjs';
 const { PI, cos, sin } = Math;
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 const palette = [
@@ -24,7 +25,7 @@ const palette = [
 export function canvasView(canvas, emblem, studio = false) {
   const c = canvas.getContext('2d', { alpha: studio });
   canvas.dataset.graphics = 'canvas';
-  let w, h, s, origin, ca, sa, ct, st, l, root;
+  let w, h, s, origin, ca, sa, ct, st, l, root, flagArt, centreX, perspective;
   function paint(color) {
     c.fillStyle = color;
     c.fill();
@@ -57,8 +58,8 @@ export function canvasView(canvas, emblem, studio = false) {
     z -= l.z;
     const d = sa * dx + ca * z;
     const depth = ct * d + st * dy;
-    const scale = s / (1 - Math.min(0.45, Math.max(-1.65, depth * 0.097)));
-    return { x: w * 0.5 + (ca * dx - sa * z) * scale, y: origin + (st * d - ct * dy) * scale, depth };
+    const scale = h / (l.span * l.extra) / (1 - Math.min(0.45, Math.max(-1.65, depth * perspective)));
+    return { x: centreX + (ca * dx - sa * z) * scale, y: origin + (st * d - ct * dy) * scale, depth };
   }
   function point(v) {
     return world(v.x + root.x, v.y + root.y, v.z + root.z);
@@ -75,7 +76,7 @@ export function canvasView(canvas, emblem, studio = false) {
       fill
     );
   }
-  function hall(branch, p) {
+  function hall(branch, p, team) {
     const floor = origin + (0.22 - l.y * 0.28) * s - st * 2.6 * s;
     const grad = c.createLinearGradient(0, 0, 0, h);
     grad.addColorStop(0, '#a6d2fb');
@@ -137,8 +138,11 @@ export function canvasView(canvas, emblem, studio = false) {
         rect(8, 0, side * 6, 12.05, 0.05, 'white');
         rect(8 + side * 6, 0, 0, 0.05, 12, 'white');
       }
-      const sh = world(root.x, 0, root.z);
-      ellipse(sh.x, sh.y, 0.41 * s, (0.068 + st * 0.1) * s, 'rgba(6,23,78,' + 0.26 / (root.y + 0.42) + ')');
+      for (const { pose } of team ?? [{ pose: p }]) {
+        const { x, y, z } = pose.root;
+        const sh = world(x, 0, z);
+        ellipse(sh.x, sh.y, 0.41 * s, (0.068 + st * 0.1) * s, 'rgba(6,23,78,' + 0.26 / (y + 0.42) + ')');
+      }
       return;
     }
     const vault = branch === 1,
@@ -312,6 +316,38 @@ export function canvasView(canvas, emblem, studio = false) {
         ellipse(-0.06 + i * 0.04, -0.114 - 0.02 * sin(i * 1.72), 0.045, 0.069, hair);
     c.restore();
   }
+  function flag({ grip, tilt, wave }, skin) {
+    if (!flagArt) {
+      flagArt = document.createElement('canvas');
+      flagArt.width = 512;
+      flagArt.height = 304;
+      paintFlag(flagArt.getContext('2d'), flagArt.width, flagArt.height);
+    }
+    const pos = point(grip);
+    c.save();
+    c.translate(pos.x, pos.y);
+    c.rotate(-tilt);
+    c.scale(s, s);
+    line({ x: 0, y: 0.15 }, { x: 0, y: -flagTop }, 0.031, '#fff9e4');
+    ellipse(0, -flagTop - 0.028, 0.037, 0.037, '#ffc421');
+    ellipse(0, 0.15, 0.022, 0.022, '#ffc421');
+    ellipse(0, 0, 0.041, 0.044, skin);
+    // Shear each strip between two samples of the cloth, so the lettering
+    // and gold trim follow a continuous curve even on a large screen.
+    const strips = 24;
+    const dx = flagWidth / strips;
+    for (let i = 0; i < strips; i++) {
+      const u = 1 - i / strips;
+      const dy = flutter(u, wave);
+      const width = dx + (i + 1 < strips ? 1 / s : 0);
+      c.save();
+      c.transform(1, (dy - flutter(u - 1 / strips, wave)) / dx, 0, 1, -u * flagWidth, -flagTop - dy);
+      c.drawImage(flagArt, i * flagArt.width / strips, 0, width * flagArt.width / flagWidth, flagArt.height,
+        0, 0, width, flagHeight);
+      c.restore();
+    }
+    c.restore();
+  }
   function figure(p, id, avatar) {
     const pal = avatar && customColors(avatar);
     const [skin, hair, gloss] = pal ? [pal.skin, pal.hair, pal.lights].map(hex) : palette[id];
@@ -342,7 +378,7 @@ export function canvasView(canvas, emblem, studio = false) {
       segment(ext.heel, ext.toe, 0.036, 0.026, skin);
       segment(limb.shoulder, limb.elbow, 0.051, 0.035, '#101324', '#232938');
       segment(limb.elbow, limb.wrist, 0.037, 0.026, '#101324', '#232938');
-      segment(limb.wrist, ext.fingers, 0.026, 0.018, skin);
+      segment(limb.wrist, p.flag && limb === p.side[1] ? p.flag.grip : ext.fingers, 0.026, 0.018, skin);
     }
     const depth = point(p.neck).depth;
     parts.push([
@@ -367,12 +403,12 @@ export function canvasView(canvas, emblem, studio = false) {
     parts.push([point(p.face).depth, () => face(p, avatar?.cut ?? id, skin, hair, gloss, avatar)]);
     parts.sort((a, b) => a[0] - b[0]);
     parts.forEach(([, draw]) => draw());
+    if (p.flag) flag(p.flag, skin);
   }
   return {
     software: true,
     draw(state) {
       const { clip, t = 0, id = 0, branch = 0 } = state;
-      const p = state.pose ?? sample(clip, t);
       const factor = Math.min(devicePixelRatio || 1, 1.66, 1650 / Math.max(1, canvas.clientWidth));
       w = studio ? canvas.width : Math.round(canvas.clientWidth * factor);
       h = studio ? canvas.height : Math.round(canvas.clientHeight * factor);
@@ -381,7 +417,11 @@ export function canvasView(canvas, emblem, studio = false) {
         canvas.width = w;
         canvas.height = h;
       }
-      l = framing(state, p, w / h);
+      const parade = clip.kind === 'parade' ? paradeFrame(state, w / h) : null;
+      const p = parade ? parade.members[0].pose : state.pose ?? sample(clip, t);
+      l = framing(parade ?? state, p, w / h);
+      centreX = w * (0.5 - (parade?.shiftX ?? 0));
+      perspective = parade ? 1 / l.depth : 0.097;
       s = h / (l.span * l.extra);
       ca = cos(l.azimuth);
       sa = sin(l.azimuth);
@@ -391,7 +431,17 @@ export function canvasView(canvas, emblem, studio = false) {
       root = p.root;
       c.lineCap = c.lineJoin = 'round';
       if (studio) c.clearRect(0, 0, w, h);
-      else hall(branch, p);
+      else hall(branch, p, parade?.members);
+      if (parade) {
+        const baseScale = s;
+        for (let i = parade.members.length - 1; i >= 0; i--) {
+          const member = parade.members[i];
+          root = member.pose.root;
+          s = baseScale / (1 - point(V()).depth * perspective);
+          figure(member.pose, member.id, member.avatar);
+        }
+        return;
+      }
       figure(p, id, state.avatar);
     },
   };

@@ -570,6 +570,8 @@ function shadows(parent) {
     return TRAMP_HEIGHT + 0.108;
   }
   return (pose, branch) => {
+    root.visible = !!pose;
+    if (!pose) return;
     const { x, y, z } = pose.root;
     bedHeight = BED_HEIGHT - BED_DIP * (pose.compress || 0);
     const h = height(x, branch),
@@ -600,10 +602,10 @@ export function makeHall(scene, logo) {
   const map = carpetMap();
   const tracks = [0, 1, 2].map((b) => tumbling(parent, m, map, b));
   const tramp = trampett(parent, m);
-  const shadow = shadows(parent);
+  const marks = [shadows(parent)];
   let largeBed, carpet;
   return {
-    set(branch, pose, azimuth, altitude) {
+    set(branch, pose, azimuth, altitude, team) {
       equipment(azimuth, altitude, branch !== 4);
       shade.visible = branch !== 4;
       if (branch === 4 && !carpet) carpet = danceFloor(parent, m, map);
@@ -613,7 +615,9 @@ export function makeHall(scene, logo) {
       tracks.forEach((g, i) => (g.visible = i === branch));
       tramp.root.visible = branch === 1;
       tramp.bed.position.y = -0.082 * (pose.compress || 0);
-      shadow(pose, branch);
+      while (team && marks.length < team.length) marks.push(shadows(parent));
+      marks[0](pose, branch);
+      for (let i = 1; i < marks.length; i++) marks[i](team?.[i]?.pose, branch);
     },
   };
 }

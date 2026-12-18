@@ -21,9 +21,23 @@ Den lokala delningen kräver Node.js på Macen. Andra på samma lokala nät kan 
 1. Tryck på **Skapa egen** under gymnasten på startsidan. Skriv ett smeknamn.
 2. Utgå från **Tjej** eller **Kille** och välj fritt bland frisyrer, hårfärger, hudtoner, ögonfärger, glasögon och fräknar. **Slumpa** ger nya kombinationer.
 3. Dra i bilden eller använd pilarna för att vrida gymnasten. Tryck på **Hela kroppen** för att se dräkten.
-4. Välj **Spara gymnast**. Din gymnast är nu vald i alla fem grenar och i **Min show**.
+4. Välj **Spara gymnast**. Din gymnast är nu vald i alla grenar och i **Min show**.
 
 Tryck på namnet för att byta gymnast och på **Ändra** för att ändra namn eller utseende. Det finns plats för en egen gymnast utöver de tre lagkamraterna. Om du stänger redigeraren med krysset behåller du den senast sparade gymnasten.
+
+## Tävling
+
+Välj **Tävling** i huvudmenyn eller tryck på **6**. Din gymnast leder laget in på mattan med blå TM1-flaggor. Under de 30 sekunderna växlar laget mellan vanliga steg och höga knälyft i takt med den inspelade musiken. Alla vinkar till publiken när musiken tonar ut.
+
+Tryck på **Hoppa över** för att gå direkt till starten eller på **Se defileringen igen** för att se laget en gång till. Om ljudet är avstängt kan du trycka på **Slå på ljudet**. Om webbläsaren hindrar musiken från att starta visas knappen **Spela musik**.
+
+1. Välj **Lätt**, **Medel** eller **Svår** för hela tävlingen. Tryck på **Starta Matta**.
+2. På **Matta** gör du rondat, flickis och grupperad salto. I **Hopp** gör du en sträckt volt framåt med helskruv. Tryck när pilen är i det gröna fältet, även när du landar.
+3. I **Handstående** håller du balansen med pilarna. På **Trampolin** avslutar du med stjärnhopp, grupperad volt, grupperad salto och landning.
+
+Du har ett försök per gren. Om du ramlar får du noll poäng i den grenen och kan fortsätta tävlingen. Efter varje försök kan du se en repris innan du går vidare. Du kan få 300 poäng per gren och totalt 1 200 poäng. Spelet sparar ditt bästa tävlingsresultat på varje svårighetsgrad under **Mina medaljer**.
+
+Du tjänar stjärnor och medaljer som vanligt. Dina egna planerade varv och upplåsta banor påverkas inte. **Börja om tävlingen** i pausmenyn tar dig tillbaka till defileringen.
 
 ## Fristående
 
@@ -50,13 +64,13 @@ Välj **Matta**. **Banor** är förvalt och ligger först, följt av **Kör frit
 
 **Kör fritt** låter dig bestämma under varvet. Tryck på knapparna eller använd motsvarande siffertangent. När mätaren visas gäller det att trycka i det gröna även i fritt läge.
 
-På **Svår** har du **2 sekunder per val** på matta, hopp och studsmatta. Klockan ovanför knapparna blir röd sista sekunden. Varje val får en ny nedräkning, även när du väljer skruv i luften. Hinner du inte välja ramlar gymnasten. Klockan stannar när du pausar. På **Lätt** och **Medel** kan du ta så lång tid du vill på dig att välja.
+På **Svår** har du **2 sekunder per val** på matta, hopp och trampolin. Klockan ovanför knapparna blir röd sista sekunden. Varje val får en ny nedräkning, även när du väljer skruv i luften. Hinner du inte välja ramlar gymnasten. Klockan stannar när du pausar. På **Lätt** och **Medel** kan du ta så lång tid du vill på dig att välja.
 
 **Planera varv** låter dig välja allt i förväg och träna på tajmingen. Tryck på **Ändra** för att bygga en egen serie eller välja ett annat hopp. I mattans byggare kan du ångra ett steg, ändra från en viss rörelse eller återställa **TM 1-serien**.
 
 ## Banor
 
-**Banor** öppnas direkt när du väljer **Matta**, **Hopp** eller **Studsmatta** från huvudmenyn. Varje bana har åtta varv. På matta börjar du med **flickis → landa** från stillastående. Nästa varv är **rondat → flickis → landa**. I fjärde varvet kör du TM 1-serien med grupperad salto.
+**Banor** öppnas direkt när du väljer **Matta**, **Hopp** eller **Trampolin** från huvudmenyn. Varje bana har åtta varv. På matta börjar du med **flickis → landa** från stillastående. Nästa varv är **rondat → flickis → landa**. I fjärde varvet kör du TM 1-serien med grupperad salto.
 
 1. Titta på bilderna och tryck på **Starta varv 1**. Läs vilken rörelse du ska välja och tryck på rätt knapp innan klockan går ut.
 2. När pilen visas ska du trycka i det gröna fältet. Följ hela serien, även landningen. Varje val i luften får en ny nedräkning.
@@ -73,10 +87,11 @@ Gröna siffror med en bock visar avklarade varv. Tryck på en siffra för att sp
 | Matta | Börja med rondat, hjulning, handvolt eller frivolt. Efter rondat eller hjulning kan du fortsätta med flickis och salto bakåt. Koppla upp till fyra rörelser före den avslutande volten, eller landa tidigare. |
 | Hopp | Tajma avstampet på trampetten. Välj sträckt volt framåt, grupperad volt, pikvolt, rakt hopp, dubbel grupperad volt eller dubbel pikvolt. I fritt läge väljer du hopp och skruv i luften. |
 | Handstående | Håll stjärnans mitt i det gröna fältet med ← och →. Tryck kort för att finjustera och håll in för att korrigera mer. Du ramlar om mitten hamnar utanför det gröna. |
-| Studsmatta | Efter en liten förstuds gör du tre hopp i rad. Tryck på **Landa!** när pilen är i det gröna fältet på sista hoppet. Planera serien med **Ändra** eller välj riktning, hopp och skruv i luften. Prova stjärnhopp, grupperat hopp, pikhopp, grenhopp, framåtvolter och saltor bakåt. |
+| Trampolin | Efter en liten förstuds gör du tre hopp i rad. Tryck på **Landa!** när pilen är i det gröna fältet på sista hoppet. Planera serien med **Ändra** eller välj riktning, hopp och skruv i luften. Prova stjärnhopp, grupperat hopp, pikhopp, grenhopp, framåtvolter och saltor bakåt. |
 | Fristående | Se hela programmet till musik eller repetera en av 17 delar. Pausa, spola, byt kameravinkel och ändra tempo. |
+| Tävling | Gå in med laget och tävla i matta, hopp, handstående och trampolin. Försök slå ditt poängrekord i de fyra grenarna tillsammans. |
 
-Enkla volter och hopp kan göras utan skruv, med halvskruv, helskruv, ett och ett halvt varv eller dubbelskruv. Dubbla volter på trampett och studsmatta kan göras utan skruv, med halvskruv eller helskruv. Det förvalda hoppet på trampett är **sträckt volt framåt med helskruv**.
+Enkla volter och hopp kan göras utan skruv, med halvskruv, helskruv, ett och ett halvt varv eller dubbelskruv. Dubbla volter på trampett och trampolin kan göras utan skruv, med halvskruv eller helskruv. Det förvalda hoppet på trampett är **sträckt volt framåt med helskruv**.
 
 Husknappen går till huvudmenyn. Pausa med pausknappen, **P** eller **Esc**. Högtalaren styr ljudet. Spelet pausar om du byter fönster under ett varv.
 
@@ -95,7 +110,7 @@ Hallen bygger på [Vendelsö GF:s beskrivning av Vikingahallen](https://www.vend
 
 När du pushar till `main` testar GitHub Actions rörelser och spelregler, bygger spelet och publicerar den fristående filen som `index.html`. Du kan följa [publiceringen i Actions](https://github.com/sobbe81/gympa/actions/workflows/pages.yml). Adressen till spelet är densamma efter varje uppdatering.
 
-Tänk på att **hela ljudspåret från filmen** följer med när du delar spelfilen eller publicerar den på GitHub Pages. Själva videon ingår inte.
+När du delar spelfilen eller publicerar den på GitHub Pages följer både **30 sekunder av inspelningen till defileringen** och **hela ljudspåret från filmen till Fristående** med. Själva videon ingår inte.
 
 ```sh
 git add .
@@ -110,7 +125,7 @@ Källkoden i repot är offentlig. Granska fillistan före commit. De genererade 
 
 [Startfilen](index.html) fungerar direkt från disk. [game.js](game.js) sköter menyer, styrning, poäng, ljud och repris. [style.css](style.css) styr utseendet. 3D-koden finns i [src](src/). [Rörelsemodellen](src/motion.mjs) beräknar kroppsställningar, stöd mot underlaget, skruv och flygbana. [Kameran](src/view.mjs) använder WebGL 2 via Three.js. Om WebGL 2 saknas används [en enklare Canvas-vy](src/canvas.mjs) med samma rörelser.
 
-[Redigeraren](src/editor.mjs) använder [utseendevalen](src/look.mjs) och [porträttvyn](src/portrait.mjs) för att visa samma gymnast som i spelet. [Studsmattan](src/trampoline.mjs) använder rörelsemodellens höjd och belastning för att animera duken.
+[Redigeraren](src/editor.mjs) använder [utseendevalen](src/look.mjs) och [porträttvyn](src/portrait.mjs) för att visa samma gymnast som i spelet. [Trampolinen](src/trampoline.mjs) använder rörelsemodellens höjd och belastning för att animera duken.
 
 [Banorna](src/rounds.mjs) innehåller serier, tidsgränser och svårighetsgrad för varje varv. [Programmet](src/program.mjs) beskriver tillåtna kombinationer och hur rörelserna sätts ihop till en repris.
 

@@ -44,15 +44,17 @@ export function soundtrack(audio) {
     audio.pause();
     audio.onloadedmetadata = null;
   }
-  function play(time, speed) {
+  function play(time, speed, onBlocked) {
     const token = ++request;
-    if (silent) return;
+    if (silent) return onBlocked?.();
     seek(time);
     audio.playbackRate = speed;
     audio.play().catch(() => {
       // Unsupported codecs or denied playback should still allow practice.
       // Ignore rejections from a play() superseded by a pause or seek.
-      if (token === request) silent = true;
+      if (token !== request) return;
+      if (onBlocked) onBlocked();
+      else silent = true;
     });
   }
   function position(r, dt) {

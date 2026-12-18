@@ -1,6 +1,6 @@
 import { canvasView } from './canvas.mjs';
 import { makeView, cameras, danceCameras } from './view.mjs';
-import { BALANCE_X, BED_X, BED_HEIGHT, BED_DIP, danceClip, danceCentre } from './motion.mjs';
+import { BALANCE_X, BED_X, BED_HEIGHT, BED_DIP, danceClip, danceCentre, paradeDuration } from './motion.mjs';
 import * as look from './look.mjs';
 import { editAvatar } from './editor.mjs';
 import { paintAvatar } from './portrait.mjs';
@@ -28,6 +28,7 @@ window.Gymnast = {
   ready,
   cameras,
   danceCameras,
+  paradeDuration,
   dance: { ...dance, clip, preview },
   program,
   rounds,

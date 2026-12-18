@@ -736,6 +736,16 @@ function extremity(parent, skin, s, leg) {
   return batch(g);
 }
 
+function flagHand(parent, skin) {
+  const hand = group(parent);
+  ball(hand, skin, 0, 0, -0.015, 0.038, 0.043, 0.038, 12);
+  for (let i = 0; i < 4; i++) {
+    ball(hand, skin, 0.006, -0.024 + i * 0.016, 0.015, 0.028, 0.011, 0.016, 10);
+  }
+  ball(hand, skin, -0.019, 0.013, 0.018, 0.013, 0.025, 0.014, 10).rotation.z = 0.58;
+  return batch(hand);
+}
+
 // Fewer facial and hand details are needed on the two teammates in the
 // background, especially on machines running WebGL in software.
 function distantHead(parent, m, id) {
@@ -814,6 +824,7 @@ export function makeAthlete(parent, id = 0, distant = false, avatar = null) {
   const across = V(),
     localDown = V(),
     inverse = new Quaternion();
+  let grip;
   return {
     root,
     set(p, time = 0) {
@@ -836,6 +847,13 @@ export function makeAthlete(parent, id = 0, distant = false, avatar = null) {
         tail.rotation.x = localDown.z * 0.23 + sin(time * 5) * 0.032;
         tail.rotation.y = p.ribbon ?? 0.076 * sin(time * 3.1) + 0.14 * localDown.z;
       }
+      if (p.flag) {
+        grip ??= flagHand(root, m.skin);
+        grip.position.copy(p.flag.grip);
+        grip.rotation.z = p.flag.tilt;
+      }
+      if (grip) grip.visible = !!p.flag;
+      limbs[1].hand.visible = !p.flag;
       across.copy(Z).applyQuaternion(p.body);
       for (let i = 0; i < 2; i++) {
         const a = p.side[i],

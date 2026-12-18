@@ -2,8 +2,10 @@ import { Scene, OrthographicCamera, WebGLRenderer } from 'three';
 import { defaultLook } from '../src/look.mjs';
 import { portraitLights, poses, paintAvatar } from '../src/portrait.mjs';
 import { makeAthlete } from '../src/athlete.mjs';
-import { danceClip, sample } from '../src/motion.mjs';
+import { danceClip, paradeDuration, sample } from '../src/motion.mjs';
 import { balanceTime } from '../src/dance.mjs';
+import { flagMaker } from '../src/parade.mjs';
+import font from '../assets/fonts/lilita-one.woff2';
 import routine from '../assets/fristaende.bin';
 import { group, material, bar, mesh, box } from '../src/mesh.mjs';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -156,13 +158,41 @@ function draw(name, i, width, height) {
   renderer.render(scene, camera);
   return renderer.domElement;
 }
-window.paint = (name) => {
+async function teamPicture(w, h) {
+  document.fonts.add(await new FontFace('Lilita', font).load());
+  const flag = flagMaker(scene)();
+  kit.visible = false;
+  for (const [i, x] of [0, -0.74, 0.74].entries()) {
+    const arms = (outer, inner) => x < 0 ? [outer, inner] : [inner, outer];
+    const pose = i === 0
+      ? sample({ kind: 'march', lane: 0 }, paradeDuration - 0.48)
+      : sample({
+          kind: 'pose',
+          pose: { yaw: 90 + x * 19, turn: -x * 17, arm: arms(163, 9), flare: arms(36, 21) },
+        });
+    pose.root.set(x, 0.765, i ? -0.32 : 0);
+    gym[i].root.visible = true;
+    gym[i].set(pose, 0.35);
+    if (!i) flag.set(pose);
+  }
+  renderer.setSize(w * 2, h * 2);
+  camera.top = camera.right = 1.33;
+  camera.bottom = camera.left = -1.33;
+  camera.position.set(0, 1.25, 5);
+  camera.lookAt(0, 1.25, 0);
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  flag.root.visible = false;
+  return renderer.domElement;
+}
+window.paint = async (name) => {
   const [n, w, h] = {
     gymnaster: [3, 1200, 900],
     portratt: [3, 360, 360],
     frisyrer: [6, 200, 200],
     'grenar-tm1': [4, 416, 416],
     fristaende: [1, 416, 416],
+    tavling: [1, 416, 416],
     ovningar: [14, 224, 224],
   }[name];
   const canvas = document.createElement('canvas');
@@ -176,7 +206,8 @@ window.paint = (name) => {
       const style = i === 2 || i === 4 ? 1 : 0;
       paintAvatar(preview, { ...defaultLook, style, cut: i }, 'portrait', -0.64);
       c.drawImage(preview, i * w, 0, w, h);
-    } else c.drawImage(draw(name, i, w, h), i * w, 0, w, h);
+    } else if (name === 'tavling') c.drawImage(await teamPicture(w, h), 0, 0, w, h);
+    else c.drawImage(draw(name, i, w, h), i * w, 0, w, h);
   }
   return canvas.toDataURL();
 };

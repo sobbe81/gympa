@@ -16,9 +16,12 @@ const secondsText = (seconds) => String(seconds).replace('.', ',');
 const { courses, readRoundScores, roundTarget } = Gymnast.rounds;
 const { clip: danceClip, sections, timeText, soundtrack } = Gymnast.dance;
 const danceAudio = $('#dance-audio');
+const paradeAudio = $('#parade-audio');
+const paradeMusic = soundtrack(paradeAudio);
 const {
   teamFloor,
   teamVault,
+  teamBounces,
   bounceGroup,
   bounceGroups,
   validBounces,
@@ -40,27 +43,35 @@ const branches = [
     title: 'Matta',
     color: 'purple',
     intro: 'Bygg en serie',
+    competitionPlan: teamFloor,
+    competitionHint: 'Tryck i det gröna för varje rörelse och när du landar.',
     rule: 'Välj rörelser medan du springer eller planera en serie. Tryck när pilen är i det gröna fältet.',
   },
   {
     title: 'Hopp',
     color: 'coral',
     intro: 'Hoppa med trampett',
+    competitionPlan: [teamVault],
+    competitionHint: 'Tryck i det gröna för avstamp, helskruv och landning.',
     rule: 'Ta sats och tryck på Hoppa i det gröna. Välj volt och skruv i luften eller före start.',
   },
   {
     title: 'Handstående',
     color: 'turquoise',
     intro: 'Håll balansen',
+    competitionHint: 'Håll stjärnan i det gröna med korta tryck på pilarna.',
     rule: 'Håll stjärnans mitt i det gröna fältet. Styr med korta tryck på pilarna.',
   },
   {
-    title: 'Studsmatta',
+    title: 'Trampolin',
     color: 'violet',
     intro: 'Tre hopp i rad',
+    competitionPlan: teamBounces,
+    competitionHint: 'Tajma tre hopp och landningen i det gröna.',
     rule: 'Börja med en liten studs. Tajma tre hopp och landa. Välj mellan hopp, volter framåt och saltor bakåt.',
   },
 ];
+const competitionEvent = 5;
 const key = 'gympastjarnan-1';
 const modal = $('#modal');
 let match = null;
@@ -80,6 +91,11 @@ function loadPlayer() {
     avatar,
     id: avatar && data.id === 3 ? 3 : names[data?.id] && Number.isInteger(data.id) ? data.id : 0,
     sound: data?.sound !== false,
+    competitionLevel: levels.includes(data?.competitionLevel) ? data.competitionLevel : levels[0],
+    competitionBest: levels.map((_, i) => {
+      const points = data?.competitionBest?.[i];
+      return Number.isInteger(points) && points > 0 && points <= branches.length * 300 ? points : 0;
+    }),
     roundScores: readRoundScores(data?.roundScores),
     floor: validFloor(data?.floor),
     vault: validVault(data?.vault),
@@ -146,11 +162,21 @@ function chime(final = false) {
   );
 }
 function updateSound() {
-  danceAudio.muted = !player.sound;
+  danceAudio.muted = paradeAudio.muted = !player.sound;
   const button = $('#sound');
   button.innerHTML = svg(player.sound ? 'loud' : 'muted');
   button.title = player.sound ? 'Stäng av ljudet' : 'Slå på ljudet';
   button.setAttribute('aria-label', button.title);
+}
+function setSound(enabled) {
+  player.sound = enabled;
+  if (enabled) {
+    unlock();
+    if (match?.mode !== 'dance' && match?.branch !== competitionEvent) ding();
+  } else if (audio?.state === 'running') audio.suspend().catch(() => {});
+  updateSound();
+  if (match?.phase === 'parade') syncParadeMusic(match);
+  save();
 }
 function updateMenu() {
   $('#score').textContent = total();
@@ -213,22 +239,14 @@ function setupMenu() {
   updateMenu();
   document.addEventListener('pointerdown', unlock, { passive: true });
   document.addEventListener('keydown', unlock);
-  $('#sound').onclick = () => {
-    player.sound = !player.sound;
-    if (player.sound) {
-      unlock();
-      if (match?.mode !== 'dance') ding();
-    } else if (audio?.state === 'running') audio.suspend().catch(() => {});
-    save();
-    updateSound();
-  };
+  $('#sound').onclick = () => setSound(!player.sound);
   $('#athletes').onclick = chooseAthlete;
   $('#custom').onclick = () => openCreator();
   $('#show').onclick = studio;
   $('#scores').onclick = $('#trophies').onclick = showAwards;
   $('#help').onclick = showRules;
-  $$('.event').forEach((el, i) => {
-    el.onclick = () => prepare(i);
+  $$('.event').forEach((el) => {
+    el.onclick = () => prepare(Number(el.dataset.event));
   });
   $('#home').onclick = goHome;
   $('#pause').onclick = pause;
@@ -253,7 +271,7 @@ function dismissDialog() {
   const action = dismissAction;
   closeDialog();
   action?.();
-  ding();
+  if (match?.phase !== 'parade') ding();
 }
 modal.oncancel = (e) => {
   e.preventDefault();
@@ -341,9 +359,10 @@ function showRules() {
     '<div class="rules">' +
       rules.join('') +
       '</div>' +
+      '<p><strong>Tävling</strong> börjar med ' + Gymnast.paradeDuration + ' sekunders defilering. Samla upp till 1 200 poäng i de fyra grenarna. Du får ett försök per gren och går vidare även om du ramlar.</p>' +
       '<p><strong>Fristående</strong> är en uppvisning till musik utan poäng. Se hela programmet eller öva på en del i taget.</p>' +
       '<p>I Banor väljer du rätt rörelser innan tiden går ut. Klara ett varv för att låsa upp nästa!</p>' +
-      '<p>Tryck på knappen eller mellanslag i det gröna fältet. Missar du ramlar du och kan försöka igen.</p>' +
+      '<p>Tryck på knappen eller mellanslag i det gröna fältet. Missar du ramlar du.</p>' +
       '<p>Tre stjärnor ger en medalj. Vid nio kan du göra en egen show!</p>' +
       '<button class="action purple" id="understood">Jag är redo! ' +
       svg('check') +
@@ -395,6 +414,11 @@ function showAwards() {
       '</p><div class="badges">' +
       medallions.join('') +
       '</div>' +
+      (player.competitionBest.some(Boolean)
+        ? '<h3>Tävlingsrekord</h3><p>' + levels.map((label, i) =>
+            player.competitionBest[i] ? label + ' ' + player.competitionBest[i] + ' p' : ''
+          ).filter(Boolean).join(' · ') + '</p>'
+        : '') +
       (total() >= showGoal
         ? '<button id="open-studio" class="action purple">' + svg('music') + 'Min show</button>'
         : '') +
@@ -463,6 +487,12 @@ function sceneState(m) {
     h = arena.clientHeight;
   const portrait = h >= w;
   const small = h < 480;
+  if (m.branch === competitionEvent) {
+    view.branch = 4; // The team marches across the open floor.
+    view.clip = { kind: 'parade', ready: m.phase === 'ready', reduced: m.reduced };
+    if (portrait && view.clip.ready) view.bottom = controls.offsetTop / h;
+    return view;
+  }
   if (m.mode === 'dance') {
     const ready = m.phase === 'ready';
     const time = ready ? Gymnast.dance.balanceTime : m.replay.time;
@@ -561,7 +591,12 @@ function render() {
 
 function step(dt) {
   const m = match;
+  if (m.phase === 'parade' && !canDraw) return;
   m.time += dt;
+  if (m.phase === 'parade') {
+    if (m.time >= Gymnast.paradeDuration) finishParade();
+    return;
+  }
   if (m.clearAt && m.time >= m.clearAt) message('');
   if (m.phase === 'replay') return stepReplay(dt);
   if (m.phase === 'fall') return stepFall(dt);
@@ -595,9 +630,9 @@ function tick(clock) {
   }
   const dt = lastFrame ? Math.max(0, (clock - lastFrame) / 1000) : 0;
   lastFrame = clock;
-  // Keep the choice clock accurate on slower screens. Other phases still
-  // cap long frames so the marker cannot skip over the green zone.
-  step(match.cue?.timer && !match.cue.locked ? dt : Math.min(0.075, dt));
+  // The parade and choice clock keep real time, even on slower screens.
+  // Cap other phases so the marker cannot skip over the green zone.
+  step(match.phase === 'parade' || (match.cue?.timer && !match.cue.locked) ? dt : Math.min(0.075, dt));
   render();
   if (!match || match.paused || match.phase === 'result' || (match.phase === 'finale' && !match.anim)) return;
   if (match.phase === 'replay' && !match.replay.playing) return;
@@ -629,7 +664,8 @@ function setView(playing) {
   $('#celebrate').width = 1;
 }
 function goHome() {
-  const branch = match?.branch;
+  const branch = match?.competition ? competitionEvent : match?.branch;
+  if (match?.phase === 'parade') paradeMusic.pause();
   match?.replay?.music?.pause();
   closeDialog();
   cancelAnimationFrame(frameId);
@@ -637,25 +673,32 @@ function goHome() {
   setView(false);
   updateMenu();
   ding();
-  if (branch !== undefined) $$('.event')[branch].focus({ preventScroll: true });
+  if (branch !== undefined) $('[data-event="' + branch + '"]').focus({ preventScroll: true });
 }
 function updateBoard() {
   const { stars: count, branch } = match;
+  if (branch === competitionEvent) {
+    $('.branch span').textContent = 'Tävling';
+    $('.branch .stars').innerHTML = svg('cup');
+    $('.branch').setAttribute('aria-label', 'Tävling');
+    return;
+  }
   if (match.mode === 'dance') {
     $('.branch span').textContent = 'Fristående';
     $('.branch .stars').innerHTML = svg('music');
     $('.branch').setAttribute('aria-label', 'Fristående');
     return;
   }
-  const title = branches[branch].title;
+  const title = (match.competition ? (branch + 1) + '/' + branches.length + ' · ' : '') + branches[branch].title;
   $('.branch span').textContent = title;
   $('.branch .stars').innerHTML = stars(count);
   $('.branch').setAttribute('aria-label', title + ' · ' + count + ' av 3 stjärnor');
 }
-function newGame(branch, level, mode = 'plan') {
+function newGame(branch, level, mode = 'plan', competition = null) {
   closeDialog();
   setView(true);
   arena.dataset.branch = branch;
+  arena.classList.toggle('competition', !!competition);
   match = {
     branch,
     level,
@@ -664,6 +707,7 @@ function newGame(branch, level, mode = 'plan') {
     time: 0,
     paused: false,
     mode,
+    competition,
     timeline: [],
     stars: 0,
     points: 0,
@@ -706,9 +750,36 @@ function trail(series) {
   }
   return series.map((move) => '<span>' + describe(move) + '</span>').join(svg('right'));
 }
+function levelPicker() {
+  return (
+    '<div class="level-title"><span>Svårighetsgrad</span><small id="best"></small></div>' +
+    '<div class="levels" role="group" aria-label="Svårighetsgrad">' +
+    levels.map((label, i) => chip(label, 'data-level="' + i + '"')).join('') +
+    '</div>'
+  );
+}
+function setupLevels(m) {
+  const buttons = $$('[data-level]');
+  function chooseLevel(i) {
+    m.level = i;
+    buttons.forEach((el, k) => el.setAttribute('aria-pressed', k === i));
+    const best = m.competition ? player.competitionBest[i] : player.results[m.branch][i].points;
+    $('#best').textContent = best ? 'Rekord ' + best + ' p' : '';
+    if (!m.competition && m.branch !== 2) refreshProgram();
+  }
+  buttons.forEach((el, i) => {
+    el.onclick = () => {
+      chooseLevel(i);
+      ding();
+    };
+  });
+  chooseLevel(m.level);
+  $('#start').onclick = start;
+}
 // Open courses from the main menu. Retries and edits keep the active mode.
 function prepare(branch, mode = courses[branch]?.length ? 'rounds' : 'plan', roundIndex) {
   if (branch === 4) return prepareDance();
+  if (branch === competitionEvent) return parade();
   const level = levels.indexOf(player.level[branch]);
   newGame(branch, level, mode);
   ding();
@@ -735,28 +806,12 @@ function prepare(branch, mode = courses[branch]?.length ? 'rounds' : 'plan', rou
         chip('Planera varv', 'data-mode="plan"') +
         '</div>' +
         '<div id="program"></div>') +
-    '<div class="level-title"><span>Svårighetsgrad</span><small id="best"></small></div>' +
-    '<div class="levels" role="group" aria-label="Svårighetsgrad">' +
-    levels.map((label, i) => chip(label, 'data-level="' + i + '"')).join('') +
-    '</div><button class="action ' +
+    levelPicker() +
+    '<button class="action ' +
     config.color +
     '" id="start">' +
     svg('play') +
     'Starta</button></section>';
-  function chooseLevel(i) {
-    match.level = i;
-    $$('[data-level]').forEach((el, k) => el.setAttribute('aria-pressed', k === i));
-    const rec = player.results[branch][i];
-    $('#best').textContent = rec.points ? 'Rekord ' + rec.points + ' p' : '';
-    if (branch !== 2) refreshProgram();
-  }
-  $$('[data-level]').forEach(
-    (el, i) =>
-      (el.onclick = () => {
-        chooseLevel(i);
-        ding();
-      })
-  );
   $$('[data-mode]').forEach(
     (el) =>
       (el.onclick = () => {
@@ -766,8 +821,7 @@ function prepare(branch, mode = courses[branch]?.length ? 'rounds' : 'plan', rou
         render();
       })
   );
-  chooseLevel(level);
-  $('#start').onclick = start;
+  setupLevels(m);
   render();
   runClock();
 }
@@ -1119,11 +1173,16 @@ function start() {
   if (!match || match.phase !== 'ready') return;
   const m = match;
   if (m.mode === 'dance') return playDance();
+  if (m.branch === competitionEvent) return startEvent();
   if (m.mode === 'rounds') {
     if (m.roundIndex > player.roundScores[m.branch].length) return;
     m.round = courses[m.branch][m.roundIndex];
     m.level = m.round.level;
   } else player.level[m.branch] = levels[m.level];
+  beginAttempt();
+}
+function beginAttempt() {
+  const m = match;
   ding();
   save();
   controls.replaceChildren();
@@ -1134,8 +1193,9 @@ function start() {
   if (m.branch === 2) setupBalance();
   else {
     m.moves = [];
-    m.plan =
-      m.round?.plan ?? (m.branch === 0 ? player.floor : m.branch === 3 ? player.bounces : [player.vault]);
+    m.plan = m.competition
+      ? branches[m.branch].competitionPlan
+      : m.round?.plan ?? (m.branch === 0 ? player.floor : m.branch === 3 ? player.bounces : [player.vault]);
     if (m.branch === 3) startBounces();
     else if (m.round && m.plan[0].kind === 'flick') beginSegment({ kind: 'stand' });
     else beginSegment({ kind: 'run', vault: m.branch === 1 });
@@ -1144,6 +1204,16 @@ function start() {
   runClock();
 }
 
+function pauseHint(m) {
+  if (m.phase === 'parade') return 'Defileringen är pausad.';
+  if (m.competition) return branches[m.branch].competitionHint;
+  if (m.show) return 'Din show väntar på dig.';
+  if (m.round) {
+    return 'Varv ' + (m.roundIndex + 1) + ' · ' + secondsText(m.round.seconds) + ' s per val<br>' +
+      goalText(m.plan) + '<br>Välj rätt rörelse och tryck i det gröna.';
+  }
+  return branches[m.branch].rule + (hasChoiceLimit(m) ? ' ' + choiceRule : '');
+}
 function pause() {
   const m = match;
   if (!m || m.paused || ['ready', 'result', 'finale'].includes(m.phase)) return;
@@ -1152,35 +1222,33 @@ function pause() {
     return;
   }
   m.paused = true;
+  if (m.phase === 'parade') paradeMusic.pause();
   clearSteering();
   cancelAnimationFrame(frameId);
   showDialog(
     'Paus',
     '<p class="pause-copy">' +
-      (m.show
-        ? 'Din show väntar på dig.'
-        : m.round
-          ? 'Varv ' +
-            (m.roundIndex + 1) +
-            ' · ' +
-            secondsText(m.round.seconds) +
-            ' s per val<br>' +
-            goalText(m.plan) +
-            '<br>Välj rätt rörelse och tryck i det gröna.'
-          : branches[m.branch].rule + (hasChoiceLimit(m) ? ' ' + choiceRule : '')) +
+      pauseHint(m) +
       '</p>' +
       '<button class="action purple" id="resume">' +
       svg('play') +
       'Fortsätt</button>' +
-      '<div class="primary-row"><button class="plain" id="restart">Börja om</button><button class="plain" id="leave">Välj gren</button></div>',
+      '<div class="primary-row"><button class="plain" id="restart">' +
+      (m.competition ? 'Börja om tävlingen' : 'Börja om') +
+      '</button><button class="plain" id="leave">Välj gren</button></div>',
     () => {
       m.paused = false;
+      if (m.phase === 'parade') syncParadeMusic(m);
       arena.focus({ preventScroll: true });
       runClock();
     }
   );
   $('#resume').onclick = dismissDialog;
-  $('#restart').onclick = () => (m.show ? perform() : prepare(m.branch, m.mode, m.roundIndex));
+  $('#restart').onclick = () => {
+    if (m.competition) parade(m.level);
+    else if (m.show) perform();
+    else prepare(m.branch, m.mode, m.roundIndex);
+  };
   $('#leave').onclick = goHome;
 }
 function appendClip(move) {
@@ -1880,6 +1948,7 @@ function result() {
   message('');
   say('');
   delete arena.dataset.cue;
+  if (m.competition) return competitionResult(m);
   const roundNumber = m.round ? m.roundIndex + 1 : 0;
   const next = m.round && !m.failed ? courses[m.branch][roundNumber] : null;
   const { title, detail, hint } = resultCopy(m, roundNumber, next);
@@ -1932,6 +2001,129 @@ function result() {
       goHome();
       studio();
     };
+}
+
+// The parade and all four attempts share the ordinary game clock. Only the
+// scorecard survives the change of apparatus. Each replay has its own timeline.
+function parade(level = levels.indexOf(player.competitionLevel)) {
+  newGame(competitionEvent, level, 'competition', { scores: [] });
+  phase('parade');
+  say('Här kommer TM1!');
+  $('#pause').hidden = false;
+  controls.innerHTML =
+    '<button class="white-button" id="parade-sound" hidden></button>' +
+    '<button class="white-button" id="skip-parade" aria-label="Hoppa över defileringen">' +
+    'Hoppa över' + svg('right') + '</button>';
+  $('#skip-parade').onclick = finishParade;
+  $('#parade-sound').onclick = () => {
+    if (player.sound) syncParadeMusic(match);
+    else setSound(true);
+  };
+  arena.focus({ preventScroll: true });
+  render();
+  syncParadeMusic(match);
+  runClock();
+}
+// Start playback in the click or key handler itself. Safari can reject
+// a first play() deferred to an animation frame. Keep the march skippable
+// and offer another direct tap if the browser blocks audio.
+function syncParadeMusic(m) {
+  const button = $('#parade-sound');
+  button.hidden = player.sound;
+  if (!player.sound) {
+    paradeMusic.pause();
+    button.innerHTML = svg('loud') + 'Slå på ljudet';
+    return;
+  }
+  paradeMusic.play(m.time, 1, () => {
+    button.innerHTML = svg('music') + 'Spela musik';
+    button.hidden = false;
+  });
+}
+function competitionPath(scores) {
+  return '<ol class="competition-path" aria-label="Tävlingsordning">' + branches.map((b, i) => {
+    const done = i < scores.length;
+    return '<li class="' + b.color + (done ? ' completed' : '') + '"' +
+      (i === scores.length ? ' aria-current="step"' : '') + '>' +
+      '<span class="event-art" data-art="' + i + '"></span>' +
+      '<span>' + b.title + '</span>' +
+      (done ? '<b>' + scores[i] + ' p</b>' : '') + '</li>';
+  }).join('') + '</ol>';
+}
+function finishParade() {
+  const m = match;
+  if (m?.phase !== 'parade' || m.paused) return;
+  paradeMusic.pause();
+  phase('ready');
+  m.time = 0;
+  say('');
+  $('#pause').hidden = true;
+  controls.innerHTML =
+    '<section class="setup competition-setup" aria-label="Tävlingsstart">' +
+    '<div class="team-line">VENDELSÖ GF <i></i> TM 1</div>' +
+    '<h2>Fyra grenar, en tävling!</h2>' + competitionPath([]) +
+    '<p>Ett försök per gren. Samla upp till 1 200 poäng!</p>' +
+    levelPicker() +
+    '<button class="action purple" id="start">' + svg('play') + 'Starta Matta</button>' +
+    '<button id="parade-again">' + svg('swap') + 'Se defileringen igen</button></section>';
+  setupLevels(m);
+  $('#parade-again').onclick = () => parade(m.level);
+  arena.focus({ preventScroll: true });
+  render();
+}
+function startEvent() {
+  const { competition, level } = match;
+  const branch = competition.scores.length;
+  player.competitionLevel = levels[level];
+  newGame(branch, level, 'plan', competition);
+  beginAttempt();
+}
+function competitionResult(m) {
+  const { competition, branch, level } = m;
+  const { scores } = competition;
+  const next = branches[branch + 1];
+  // Returning from a replay must never count a result or celebrate it twice.
+  const firstView = scores.length === branch;
+  if (firstView) {
+    scores.push(m.points);
+    if (m.newChampion) competition.unlocked = true;
+  }
+  const sum = scores.reduce((total, points) => total + points, 0);
+  if (firstView && !next) {
+    competition.record = sum > player.competitionBest[level];
+    if (competition.record) {
+      player.competitionBest[level] = sum;
+      save();
+    }
+    // A successful last landing already played the victory fanfare.
+    if (sum && m.failed) {
+      chime(true);
+      celebrate(true);
+    }
+  }
+  const best = player.competitionBest[level];
+  const hint = next
+    ? next.competitionHint
+    : competition.record ? 'Nytt tävlingsrekord!' : best ? 'Rekord på ' + levels[level] + ' · ' + best + ' p' : 'Bra kämpat!';
+  showDialog(
+    next ? branches[branch].title + ' · ' + m.points + ' poäng' : 'Tävlingen är klar!',
+    (next ? '<p>' + (m.failed ? 'Du ramlade. Kämpa vidare i nästa gren!' : 'Snyggt jobbat!') + '</p>'
+      : svg('cup', 'competition-cup')) +
+    competitionPath(scores) +
+    '<div class="record">Totalt ' + sum + ' poäng<small>' + hint + '</small></div>' +
+    (!next && competition.unlocked ? '<p>Du har låst upp Min show!</p>' : '') +
+    (next ? '<button class="action ' + next.color + '" id="next-event">Starta ' + next.title + ' ' + svg('arrow') + '</button>'
+      : '<button class="action purple" id="again">' + svg('swap') + 'Tävla igen</button>') +
+    '<div class="primary-row"><button class="plain" id="replay">' + svg('camera') + ' Se repris</button>' +
+    '<button class="plain" id="menu-link">Välj gren</button></div>',
+    goHome,
+    false
+  );
+  modal.className = 'results competition-result';
+  if (next) $('#next-event').onclick = startEvent;
+  else $('#again').onclick = () => parade(level);
+  $('#menu-link').onclick = goHome;
+  $('#replay').onclick = replay;
 }
 
 // Fristående shares playback controls with replays, but has its own audio
@@ -2397,7 +2589,7 @@ function perform() {
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || modal.open) return;
   if (!match) {
-    if (!e.repeat && ['1', '2', '3', '4', '5'].includes(e.key)) prepare(Number(e.key) - 1);
+    if (!e.repeat && ['1', '2', '3', '4', '5', '6'].includes(e.key)) prepare(Number(e.key) - 1);
     return;
   }
   const m = match;
@@ -2417,10 +2609,13 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === ' ' && document.activeElement.matches('button:focus-visible')) return;
-  if (m.phase === 'ready') {
+  if (m.phase === 'parade' || m.phase === 'ready') {
     if ([' ', 'Enter'].includes(e.key) && !document.activeElement.matches('button:focus-visible')) {
       e.preventDefault();
-      if (!e.repeat) start();
+      if (!e.repeat) {
+        if (m.phase === 'parade') finishParade();
+        else start();
+      }
     }
     return;
   }
