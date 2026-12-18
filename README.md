@@ -27,7 +27,9 @@ Tryck på namnet för att byta gymnast och på **Ändra** för att ändra namn e
 
 ## Tävling
 
-Välj **Tävling** i huvudmenyn eller tryck på **6**. Din gymnast leder laget in på mattan med blå TM1-flaggor. Under de 30 sekunderna växlar laget mellan vanliga steg och höga knälyft i takt med den inspelade musiken. Alla vinkar till publiken när musiken tonar ut.
+Välj **Tävling** i huvudmenyn eller tryck på **6**. Här tävlar du med en egen gymnast. Spelet hjälper dig att skapa eller välja din gymnast om du har tränat med Mira, Ayla eller Leo.
+
+Din gymnast leder laget in på mattan med blå TM1-flaggor. Under de 30 sekunderna växlar laget mellan vanliga steg och höga knälyft i takt med den inspelade musiken. Alla vinkar till publiken när musiken tonar ut.
 
 Tryck på **Hoppa över** för att gå direkt till starten eller på **Se defileringen igen** för att se laget en gång till. Om ljudet är avstängt kan du trycka på **Slå på ljudet**. Om webbläsaren hindrar musiken från att starta visas knappen **Spela musik**.
 
@@ -38,6 +40,20 @@ Tryck på **Hoppa över** för att gå direkt till starten eller på **Se defile
 Du har ett försök per gren. Om du ramlar får du noll poäng i den grenen och kan fortsätta tävlingen. Efter varje försök kan du se en repris innan du går vidare. Du kan få 300 poäng per gren och totalt 1 200 poäng. Spelet sparar ditt bästa tävlingsresultat på varje svårighetsgrad under **Mina medaljer**.
 
 Du tjänar stjärnor och medaljer som vanligt. Dina egna planerade varv och upplåsta banor påverkas inte. **Börja om tävlingen** i pausmenyn tar dig tillbaka till defileringen.
+
+## Topplistor
+
+Öppna [webbspelet](https://sobbe81.github.io/gympa/) och tryck på **Topplistor** på startsidan. Välj **Totalt**, **Matta**, **Hopp**, **Handstående** eller **Trampolin**. Varje lista har egna placeringar på **Lätt**, **Medel** och **Svår**. Välj **Tävla** för att starta på den valda nivån.
+
+1. Första gången du startar Matta i tävlingen väljer du ett smeknamn för topplistorna. **Alla med länken kan se namnet och poängen.** Använd ett smeknamn utan efternamn. Ingen lagkod behövs.
+2. Tryck på **Tävla och dela poäng**. Vid senare tävlingar kan du avmarkera **Dela poäng** före start. Du kan också välja **Tävla utan att dela** redan första gången.
+3. Genomför alla fyra grenarna. Välj **Topplistor** på slutskärmen för att se din placering. Din rad är blå och märkt **Du**. Uppdatera med de runda pilarna för att se lagkamraternas senaste resultat.
+
+Ditt bästa resultat i varje gren kan komma från olika tävlingar. **Totalt** visar din bästa summa från en och samma tävling. Lika poäng ger delad placering. De tre första platserna markeras med guld, silver och brons. Träningsvarv, avbrutna tävlingar, repriser och tidigare lokala rekord räknas aldrig in.
+
+Under **Topplistor → Mina rekord** kan du byta tävlingsnamn och ta bort alla dina delade resultat. För att spela vidare på en annan enhet öppnar du **Spela på en annan enhet** och kopierar din privata spelarnyckel. Välj **Topplistor → Hämta rekord** på den nya enheten innan du delar en tävling där. Håll nyckeln för dig själv. Den ger tillgång till dina delade resultat. Spara den innan du rensar webbläsaren.
+
+Om uppkopplingen försvinner försöker spelet skicka avslutade, delade tävlingar igen när nätet kommer tillbaka eller när du öppnar spelet på nytt. Detta kräver att webbläsaren tillåter lokal lagring för att resultaten ska finnas kvar efter en omladdning.
 
 ## Fristående
 
@@ -100,7 +116,7 @@ Husknappen går till huvudmenyn. Pausa med pausknappen, **P** eller **Esc**. Hö
 - Reprisen återger det senaste försöket i fem kameravinklar. Växla mellan normal hastighet, halv fart och kvartsfart. Mellanslag pausar eller fortsätter, **K** byter kamera, ← och → stegar och **Esc** går tillbaka till resultatet.
 - Ett lyckat varv ger tre stjärnor, en medalj i grenen och upp till 300 poäng. Ju närmare mitten du träffar, desto fler poäng får du. I handstående får du fler poäng om du håller balansen nära mitten.
 - Det finns tolv stjärnor att samla. Redan vid nio låser du upp **Min show**, där du kan sätta ihop sex rörelser till musik. Har du redan låst upp den finns den kvar.
-- Alla gymnaster delar stjärnor och rekord. Namn, utseende, planer och resultat sparas i samma webbläsare om den tillåter lokal lagring. Om du flyttar filen eller byter enhet kan du få börja om. Inga speluppgifter skickas till Macen eller någon annan.
+- Gymnasterna på samma enhet delar stjärnor och lokala rekord. Utseende, planer och träningsresultat stannar i webbläsaren. När du delar en tävling i webbspelet skickas tävlingsnamn, nivå och fyra poäng till topplistorna. Spelarnyckeln används för att känna igen dig. Från den fristående filen och via **Starta Gympa.command** sparas alla resultat lokalt.
 
 ## Om spelet
 
@@ -121,6 +137,14 @@ git push
 
 Källkoden i repot är offentlig. Granska fillistan före commit. De genererade filerna `gymnast.js` och `Gympastjarnan.html` behöver inte checkas in. Under **Settings → Pages → Build and deployment** ska **Source** vara **GitHub Actions**.
 
+### Driva topplistorna
+
+[Poängtjänsten](worker/leaderboard.mjs) körs separat på Cloudflare Workers. Ett Durable Object med SQLite sparar smeknamn, ett hashvärde av spelarnyckeln och de bästa poängen per nivå. Servern räknar själv ut totalen och uppdaterar alla fem listor tillsammans. Spelet räknar ut grenpoängen i webbläsaren. Tjänsten kontrollerar format och poänggränser men verifierar inte varje knapptryckning.
+
+- Kör `npm run dev:lists` för att testa webbspelet och tjänsten tillsammans lokalt. Öppna adressen som Wrangler skriver ut på datorn. Testresultat sparas separat under `.wrangler/`.
+- Vid ändringar av tjänsten använder du `npx wrangler login` vid behov och sedan `npm run deploy:lists`. Vanliga ändringar i spelet publiceras som tidigare med GitHub Pages.
+- [Wrangler-konfigurationen](wrangler.json) anger vilken webbplats som får anropa tjänsten från webbläsaren. Om tjänstens adress ändras uppdaterar du `leaderboard-api` i [index.html](index.html). Vid byte av speladress ändrar du även `site` i [rankings.mjs](src/rankings.mjs) och `GAME_ORIGIN` i konfigurationen.
+
 ## Utveckling
 
 [Startfilen](index.html) fungerar direkt från disk. [game.js](game.js) sköter menyer, styrning, poäng, ljud och repris. [style.css](style.css) styr utseendet. 3D-koden finns i [src](src/). [Rörelsemodellen](src/motion.mjs) beräknar kroppsställningar, stöd mot underlaget, skruv och flygbana. [Kameran](src/view.mjs) använder WebGL 2 via Three.js. Om WebGL 2 saknas används [en enklare Canvas-vy](src/canvas.mjs) med samma rörelser.
@@ -129,7 +153,7 @@ Källkoden i repot är offentlig. Granska fillistan före commit. De genererade 
 
 [Banorna](src/rounds.mjs) innehåller serier, tidsgränser och svårighetsgrad för varje varv. [Programmet](src/program.mjs) beskriver tillåtna kombinationer och hur rörelserna sätts ihop till en repris.
 
-Installera utvecklingsberoenden med `npm ci`. Kör `npm run build` efter ändringar. [Byggskriptet](scripts/build.mjs) skapar `gymnast.js` från modulerna i `src` och paketerar sedan spelet i en enda HTML-fil. Båda innehåller MIT-licensen för Three.js. Typsnittens OFL-licenser finns under [assets/fonts](assets/fonts/) och i den fristående filen.
+Använd Node.js 24 eller senare och installera utvecklingsberoenden med `npm ci`. Kör `npm run build` efter ändringar. [Byggskriptet](scripts/build.mjs) skapar `gymnast.js` från modulerna i `src` och paketerar sedan spelet i en enda HTML-fil. Båda innehåller MIT-licensen för Three.js. Typsnittens OFL-licenser finns under [assets/fonts](assets/fonts/) och i den fristående filen.
 
 Kör `npx playwright install chromium` och sedan `npm test` för att testa rörelser, visning och styrning. Välj en annan installerad motor med `ENGINE=webkit` eller `ENGINE=firefox`. Exempelvis testar `ENGINE=webkit GAME_FILE=Gympastjarnan.html npm test` den fristående filen i WebKit. På Mac använder Chromium-testet Metal. Med `SOFTWARE=1 npm test` kan du testa med Chromiums vanliga inställningar för körning utan fönster.
 

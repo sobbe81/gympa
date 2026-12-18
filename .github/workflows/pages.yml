@@ -24,13 +24,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Testa rörelser och spelregler
-        run: node --test tests/motion.test.mjs
+      - name: Testa rörelser, spelregler och topplistor
+        run: node --test tests/motion.test.mjs tests/leaderboard.test.mjs
       - name: Bygg spelet
-        run: |
-          npm run build
-          mkdir -p dist
-          cp Gympastjarnan.html dist/index.html
+        run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

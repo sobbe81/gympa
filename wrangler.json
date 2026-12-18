@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gympa-topplistor",
+  "main": "worker/leaderboard.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "GAME_ORIGIN": "https://sobbe81.github.io"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "RANKINGS", "class_name": "Rankings" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Rankings"] }],
+  "ratelimits": [
+    { "name": "WRITES", "namespace_id": "31826", "simple": { "limit": 60, "period": 60 } }
+  ]
+}

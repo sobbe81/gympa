@@ -1,6 +1,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { chromium, webkit, firefox } from 'playwright';
+import { localWorker } from './local-worker.mjs';
 import {
   vaultShapes,
   allowedTwists,
@@ -29,7 +31,7 @@ after(async () => {
 
 // Drive animation frames at a fixed 20 Hz. This tests the real user
 // interface on slow and fast machines, even for the minified offline build.
-async function openGame(t, width = 938, height = 560, touch = false, init, reducedMotion = 'reduce') {
+async function openGame(t, width = 938, height = 560, touch = false, init, reducedMotion = 'reduce', server) {
   const page = await browser.newPage({
     viewport: { width, height },
     hasTouch: touch,
@@ -41,11 +43,15 @@ async function openGame(t, width = 938, height = 560, touch = false, init, reduc
   page.setDefaultTimeout(engine === 'chromium' ? 20000 : 8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  const api = (path) => server && path.startsWith(server + '/v1/results');
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text().slice(0, 200));
+    if (m.type() === 'error' && !api(m.location().url)) errors.push(m.text().slice(0, 200));
   });
-  page.on('requestfailed', (r) => errors.push('Failed ' + r.url().slice(0, 100)));
+  page.on('requestfailed', (r) => {
+    if (!api(r.url())) errors.push('Failed ' + r.url().slice(0, 100));
+  });
   page.on('request', (r) => {
+    if (server && (r.url() === server + '/' || api(r.url()))) return;
     if (/^https?:/.test(r.url())) errors.push('Extern anslutning till ' + r.url().split('/')[2]);
   });
   t.after(async () => {
@@ -83,7 +89,14 @@ async function openGame(t, width = 938, height = 560, touch = false, init, reduc
     };
   });
   if (init) await page.addInitScript(init);
-  await page.goto(url);
+  if (server) {
+    // Serve only the built HTML here. All API requests go to real workerd
+    // with an isolated, in-memory SQLite database, never to the live lists.
+    await page.route(server + '/', (route) => route.fulfill({
+      path: fileURLToPath(new URL('../Gympastjarnan.html', import.meta.url)),
+    }));
+  }
+  await page.goto(server || url);
   await page.evaluate(() => window.Gymnast.ready);
   assert.deepEqual(await page.locator('audio').evaluateAll((nodes) => nodes.map((a) => a.volume)), [0, 0]);
   return page;
@@ -1211,6 +1224,9 @@ test('Tävling med egen gymnast, defilering, alla fyra grenar, repriser och spar
 
 test('avstängt ljud gäller under defileringen och hela tävlingen', async (t) => {
   const p = await openGame(t, 844, 390, true, () => {
+    if (!localStorage.getItem('gympastjarnan-1')) {
+      localStorage.setItem('gympastjarnan-1', JSON.stringify({ id: 3, avatar: { name: 'Kim' } }));
+    }
     const oscillator = AudioContext.prototype.createOscillator;
     window.tones = 0;
     AudioContext.prototype.createOscillator = function () {
@@ -1245,6 +1261,7 @@ test('avstängt ljud gäller under defileringen och hela tävlingen', async (t) 
 
 test('blockerad musik kan startas med ett nytt tryck och följer defileringens tid', async (t) => {
   const p = await openGame(t, 320, 480, true, () => {
+    localStorage.setItem('gympastjarnan-1', JSON.stringify({ id: 3, avatar: { name: 'Kim' } }));
     const play = HTMLMediaElement.prototype.play;
     let first = true;
     HTMLMediaElement.prototype.play = function () {
@@ -1279,7 +1296,7 @@ test('Tävling utan WebGL, omstart, fall och tidigare rekord', async (t) => {
     HTMLCanvasElement.prototype.getContext = function (type, ...args) {
       return type === 'webgl2' ? null : native.call(this, type, ...args);
     };
-    localStorage.setItem('gympastjarnan-1', JSON.stringify({ competitionBest: [973, 0, 0] }));
+    localStorage.setItem('gympastjarnan-1', JSON.stringify({ id: 3, avatar: { name: 'Kim' }, competitionBest: [973, 0, 0] }));
   });
   await p.tap('[data-event="5"]');
   assert.equal(await p.getAttribute('#action', 'data-graphics'), 'canvas');
@@ -1528,3 +1545,217 @@ for (const [branchIndex, name] of [
     assert.match(await p.textContent('.badges'), /8\/8 varv/);
   });
 }
+
+test('Tävling kräver egen gymnast, även med genväg och från topplistorna', async (t) => {
+  const p = await openGame(t, 390, 844, true);
+  await p.keyboard.press('6');
+  assert.ok(await p.isVisible('#nickname'));
+  assert.ok(await p.isHidden('#arena'));
+  await p.tap('.dismiss');
+  await p.tap('#rankings');
+  assert.match(await p.textContent('.list-caption'), /den här enheten/);
+  await p.tap('[data-list-level="2"]');
+  await p.tap('#list-play');
+  await p.fill('#nickname', 'Lova');
+  await p.tap('#save-avatar');
+  assert.equal(await current(p), 'parade');
+  await p.tap('#skip-parade');
+  assert.equal(await p.getAttribute('[data-level="2"]', 'aria-pressed'), 'true');
+  await p.tap('#home');
+  await p.tap('#athletes');
+  await p.getByRole('button', { name: 'Leo' }).tap();
+  await p.tap('[data-event="5"]');
+  assert.ok(await p.isHidden('#arena'));
+  assert.match(await p.textContent('#compete-custom'), /Lova/);
+  await p.tap('#compete-custom');
+  assert.equal(await current(p), 'parade');
+  assert.equal((await saved(p)).id, 3);
+});
+
+async function connectedGame(t, server, name, width = 390, height = 844) {
+  const p = await openGame(t, width, height, true, undefined, 'reduce', server);
+  await p.tap('#custom');
+  await p.fill('#nickname', name);
+  await p.tap('#save-avatar');
+  return p;
+}
+
+async function competeOnline(p, alias, level = 0) {
+  await p.tap('[data-event="5"]');
+  await p.tap('#skip-parade');
+  await p.tap('[data-level="' + level + '"]');
+  await p.tap('#start');
+  if (alias) {
+    await p.fill('#alias', alias);
+    await p.tap('#share-score');
+  }
+  await phase(p, 'floor');
+}
+
+async function completeCard(p, hit = [true, false, false, false]) {
+  const actions = [
+    ['Rondat', 'Flickis', 'Grupperad salto', 'Landa!'],
+    ['Hoppa!', 'Helskruv', 'Landa!'],
+    [],
+    ['Stjärnhopp', 'Grupperad volt', 'Grupperad salto', 'Landa!'],
+  ];
+  for (const [i, names] of actions.entries()) {
+    if (i) await p.tap('#next-event');
+    if (hit[i]) {
+      if (i === 2) await holdBalance(p, true);
+      else for (const name of names) await timeAction(p, name, true);
+    }
+    await phase(p, 'result', 9500);
+  }
+  assert.equal(await p.textContent('#modal-heading'), 'Tävlingen är klar!');
+  return (await p.locator('.competition-path b').allTextContents()).map((v) => parseInt(v));
+}
+
+test('öppna topplistor mellan två enheter, bara en hel tävling delas, aldrig träning, omstart eller repris', async (t) => {
+  const worker = localWorker();
+  const server = (await worker.ready).origin;
+  t.after(() => worker.dispose());
+  const a = await connectedGame(t, server, 'Lokalt Namn');
+  const b = await connectedGame(t, server, 'Haren', 1024, 768);
+  const sent = [];
+  a.on('request', (r) => { if (r.method() === 'POST') sent.push(r.postDataJSON()); });
+  await b.tap('#rankings');
+  await b.waitForSelector('.no-results');
+  await start(a, 1, 0, true);
+  for (const name of ['Hoppa!', 'Helskruv', 'Landa!']) await timeAction(a, name, true);
+  await phase(a, 'result');
+  await a.tap('#menu-link');
+  await competeOnline(a, 'Månen', 1);
+  for (const name of ['Rondat', 'Flickis', 'Grupperad salto', 'Landa!']) await timeAction(a, name, true);
+  await phase(a, 'result');
+  await a.tap('#menu-link');
+  assert.deepEqual(sent, []);
+  await competeOnline(a, null, 1);
+  const values = await completeCard(a, [true, true, true, true]);
+  await a.waitForSelector('#result-lists small:text("Plats 1 totalt")');
+  assert.deepEqual(sent, [{ athlete: 'custom', alias: 'Månen', level: 1, scores: values }]);
+  assert.ok(values.every((n) => n > 0 && n <= 300));
+  await a.tap('#replay');
+  await a.tap('#back-result');
+  await a.tap('#result-lists');
+  await a.waitForSelector('.my-place');
+  assert.equal(await a.getAttribute('[data-list-level="1"]', 'aria-pressed'), 'true');
+  assert.equal(await a.textContent('.my-place bdi'), 'Månen');
+  await a.tap('#list-play');
+  assert.equal(await a.textContent('#modal-heading'), 'Tävlingen är klar!');
+  assert.equal(sent.length, 1);
+  await a.tap('#menu-link');
+  await b.tap('#refresh-lists');
+  await b.waitForSelector('.no-results');
+  await b.tap('[data-list-level="1"]');
+  await b.waitForSelector('.list-body li');
+  assert.equal(await b.locator('.my-place').count(), 0);
+  for (const [i, n] of [...values, values.reduce((a, b) => a + b)].entries()) {
+    await b.tap('[data-list="' + i + '"]');
+    assert.equal(await b.textContent('.list-body bdi'), 'Månen');
+    assert.equal((await b.textContent('.list-body b')).replace(/\D/g, ''), String(n));
+  }
+  await b.tap('#list-play');
+  await b.tap('#skip-parade');
+  assert.equal(await b.getAttribute('[data-level="1"]', 'aria-pressed'), 'true');
+  await b.tap('#start');
+  await b.tap('#share-score');
+  await completeCard(b);
+  await b.waitForSelector('#result-lists small:text("Plats 2 totalt")');
+  await a.reload();
+  await a.tap('#rankings');
+  await a.waitForSelector('.my-place');
+  assert.deepEqual(await a.locator('.list-body bdi').allTextContents(), ['Månen', 'Haren']);
+  assert.equal(await a.textContent('.my-place .rank-number'), '1');
+  await a.tap('[data-list-level="2"]');
+  await a.waitForSelector('.no-results');
+  await a.tap('#list-play');
+  await a.tap('#skip-parade');
+  assert.ok(await a.isChecked('#share-results'));
+  await a.locator('#share-results').press('Space');
+  assert.equal(await current(a), 'ready');
+  assert.ok(!await a.isChecked('#share-results'));
+  await a.tap('#start');
+  await completeCard(a);
+  assert.match(await a.textContent('#result-lists'), /Bara här/);
+  assert.equal(sent.length, 1);
+  await a.tap('#result-lists');
+  await a.waitForSelector('.no-results');
+});
+
+test('frivillig delning, namnkonflikt, hämtning på ny enhet och borttagning av delat resultat', async (t) => {
+  const worker = localWorker();
+  const server = (await worker.ready).origin;
+  t.after(() => worker.dispose());
+  const p = await connectedGame(t, server, 'Hemlig');
+  await p.tap('[data-event="5"]');
+  await p.tap('#skip-parade');
+  await p.tap('#start');
+  await p.fill('#alias', 'Förnamn Efternamn');
+  await p.tap('#share-score');
+  assert.equal(await p.getAttribute('#alias', 'aria-invalid'), 'true');
+  await p.tap('#play-private');
+  await completeCard(p);
+  assert.deepEqual((await (await fetch(server + '/v1/results?level=0')).json()).boards[4], []);
+  await p.tap('#menu-link');
+  await competeOnline(p, 'Kometen');
+  await completeCard(p);
+  await p.waitForSelector('#result-lists small:text("Plats 1 totalt")');
+  await p.tap('#menu-link');
+  const b = await connectedGame(t, server, 'Kometen', 844, 390);
+  await competeOnline(b, 'Kometen');
+  await completeCard(b);
+  await b.waitForSelector('#result-lists small:text("Välj nytt namn")');
+  await b.tap('#result-lists');
+  assert.match(await b.textContent('#modal-heading'), /upptaget/);
+  await b.fill('#alias', 'Stardust');
+  await b.tap('#share-score');
+  await b.waitForSelector('.my-place');
+  assert.equal(await b.textContent('.my-place bdi'), 'Stardust');
+  assert.equal(await b.locator('.list-body li').count(), 2);
+  await b.tap('#list-play');
+  await b.tap('#menu-link');
+  await p.tap('#rankings');
+  await p.tap('#list-account');
+  await p.tap('#change-alias');
+  await p.fill('#alias', 'STARDUST');
+  await p.tap('#share-score');
+  await p.waitForSelector('#alias-hint:text("upptaget")');
+  await p.fill('#alias', 'Kometen2');
+  await p.tap('#share-score');
+  await p.waitForSelector('.my-place bdi:text("Kometen2")');
+  await p.tap('#list-account');
+  await p.tap('summary');
+  const privateKey = await p.inputValue('#own-key');
+  const c = await openGame(t, 768, 1024, true, undefined, 'reduce', server);
+  await c.tap('#rankings');
+  await c.tap('#list-account');
+  await c.fill('#player-key', privateKey);
+  await c.tap('#recover button');
+  await c.waitForSelector('.my-place');
+  assert.equal(await c.textContent('.my-place bdi'), 'Kometen2');
+  await c.tap('#list-account');
+  await c.tap('#erase');
+  await c.tap('#confirm-erase');
+  await c.waitForSelector('.list-body li');
+  assert.deepEqual(await c.locator('.list-body bdi').allTextContents(), ['Stardust']);
+  assert.equal(await c.locator('.my-place').count(), 0);
+});
+
+test('nätavbrott vid målgång köar rätt tävling och skickar den efter omladdning', async (t) => {
+  const worker = localWorker();
+  const server = (await worker.ready).origin;
+  t.after(() => worker.dispose());
+  const p = await connectedGame(t, server, 'Venus');
+  await competeOnline(p, 'Venus', 2);
+  await p.route('**/v1/results*', (route) => route.abort());
+  const values = await completeCard(p, [false, true, false, false]);
+  await p.waitForSelector('#result-lists small:text("Väntar på nätet")');
+  assert.deepEqual((await (await fetch(server + '/v1/results?level=2')).json()).boards[4], []);
+  await p.unroute('**/v1/results*');
+  await p.reload();
+  await p.tap('#rankings');
+  await p.waitForSelector('.my-place');
+  assert.equal(await p.textContent('.my-place bdi'), 'Venus');
+  assert.equal(await p.textContent('.my-place b'), values[1] + ' p');
+});

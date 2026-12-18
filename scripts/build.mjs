@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
@@ -54,4 +54,6 @@ if (
 }
 const out = new URL('Gympastjarnan.html', root);
 writeFileSync(out, html);
+mkdirSync(new URL('dist/', root), { recursive: true });
+writeFileSync(new URL('dist/index.html', root), html);
 console.log(fileURLToPath(out), Math.round(Buffer.byteLength(html) / 1024) + ' KiB');

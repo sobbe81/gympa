@@ -4,6 +4,7 @@ import { BALANCE_X, BED_X, BED_HEIGHT, BED_DIP, danceClip, danceCentre, paradeDu
 import * as look from './look.mjs';
 import { editAvatar } from './editor.mjs';
 import { paintAvatar } from './portrait.mjs';
+import { setupRankings } from './rankings.mjs';
 import * as program from './program.mjs';
 import * as rounds from './rounds.mjs';
 import * as dance from './dance.mjs';
@@ -34,6 +35,7 @@ window.Gymnast = {
   rounds,
   look,
   paintAvatar,
+  setupRankings,
   editAvatar,
   BALANCE_X,
   BED_X,

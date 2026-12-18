@@ -5,3 +5,6 @@ test-results/
 /dist/
 /Gympastjarnan.html
 /gymnast.js
+.wrangler/
+.dev.vars*
+.env*
