@@ -9,9 +9,16 @@ const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const names = ['Mira', 'Ayla', 'Leo'];
 const levels = ['Lätt', 'Medel', 'Svår'];
-const choiceSeconds = 2;
-const hasChoiceLimit = (m) => !!m.round || (m.level === 2 && m.mode === 'free' && m.branch !== 2);
+const { choiceSeconds, quickSeconds, scoreSeries } = Gymnast.scoring;
+const hasTargets = (m) => !!m.round || m.mode === 'guided';
+const hasChoiceLimit = (m) => !!m.round ||
+  (m.level === 2 && (m.mode === 'free' || m.mode === 'guided') && m.branch !== 2);
 const choiceRule = 'Du har ' + choiceSeconds + ' sekunder per val. Hinner du inte välja ramlar du.';
+const competitionRules = [
+  'Ett försök per gren. Samla upp till 1 200 poäng!',
+  'Välj rätt rörelser utan tidspress. Fel val ger 0 poäng i grenen.',
+  'Välj rätt inom ' + choiceSeconds + ' sekunder! Du kan få 240 p för tajming och 60 p för snabbhet.',
+];
 const secondsText = (seconds) => String(seconds).replace('.', ',');
 const { courses, readRoundScores, roundTarget } = Gymnast.rounds;
 const { clip: danceClip, sections, timeText, soundtrack } = Gymnast.dance;
@@ -363,6 +370,7 @@ function showRules() {
       rules.join('') +
       '</div>' +
       '<p><strong>Tävling</strong> börjar med ' + Gymnast.paradeDuration + ' sekunders defilering. Samla upp till 1 200 poäng i de fyra grenarna. Du får ett försök per gren och går vidare även om du ramlar.</p>' +
+      '<p>På <strong>Medel</strong> och <strong>Svår</strong> väljer du rätt rörelser och skruvar i Matta, Hopp och Trampolin. Fel val ger 0 poäng i grenen. På Svår har du 2 sekunder per val. Svara rätt inom en halv sekund för att få alla 60 snabbhetspoäng!</p>' +
       '<p><strong>Topplistor</strong> räknar bara hela tävlingar med en egen gymnast. Du kan slå rekord i varje gren och totalt på varje svårighetsgrad. Lika poäng ger delad plats.</p>' +
       '<p><strong>Fristående</strong> är en uppvisning till musik utan poäng. Se hela programmet eller öva på en del i taget.</p>' +
       '<p>I Banor väljer du rätt rörelser innan tiden går ut. Klara ett varv för att låsa upp nästa!</p>' +
@@ -772,7 +780,8 @@ function setupLevels(m) {
     buttons.forEach((el, k) => el.setAttribute('aria-pressed', k === i));
     const best = m.competition ? player.competitionBest[i] : player.results[m.branch][i].points;
     $('#best').textContent = best ? 'Rekord ' + best + ' p' : '';
-    if (!m.competition && m.branch !== 2) refreshProgram();
+    if (m.competition) $('#competition-rule').textContent = competitionRules[i];
+    else if (m.branch !== 2) refreshProgram();
   }
   buttons.forEach((el, i) => {
     el.onclick = () => {
@@ -1213,6 +1222,7 @@ function beginAttempt() {
 
 function pauseHint(m) {
   if (m.phase === 'parade') return 'Defileringen är pausad.';
+  if (m.mode === 'guided') return goalText(m.plan) + '<br>' + competitionRules[m.level];
   if (m.competition) return branches[m.branch].competitionHint;
   if (m.show) return 'Din show väntar på dig.';
   if (m.round) {
@@ -1268,7 +1278,7 @@ function appendClip(move) {
 }
 function caption() {
   const m = match;
-  if (m.round) return roundCaption();
+  if (hasTargets(m)) return targetCaption();
   let labels, active;
   if (m.branch === 0) {
     const steps = m.mode === 'plan' ? m.plan : m.moves;
@@ -1309,7 +1319,7 @@ function caption() {
 }
 // Keep the full requested series in view. Choosing the shape and twist
 // updates the same step, and landing is always the last step.
-function roundCaption() {
+function targetCaption() {
   const m = match;
   const steps = [...m.plan, { kind: 'land' }];
   const air = ['direction', 'shape', 'twist', 'set'].includes(m.phase);
@@ -1321,8 +1331,8 @@ function roundCaption() {
         : Math.max(0, m.moves.length - (air ? 1 : 0));
   track.className = 'steps round-path' + (steps.length > 3 ? ' long-path' : '');
   track.innerHTML =
-    '<strong>Varv ' +
-    (m.roundIndex + 1) +
+    '<strong>' +
+    (m.round ? 'Varv ' + (m.roundIndex + 1) : levels[m.level]) +
     '</strong>' +
     steps
       .map((move, i) => {
@@ -1335,7 +1345,7 @@ function roundCaption() {
           '">' +
           (i < active ? svg('check') : '<b class="step-number">' + (i + 1) + '</b>') +
           '<b class="step-name">' +
-          describe(move, true) +
+          describe(move, true) + (m.competition && move.twist ? ' + ' + twistLabels[move.twist].toLowerCase() : '') +
           '</b></span>'
         );
       })
@@ -1505,7 +1515,7 @@ function landing(from) {
 function timed(type, label, from, to, seconds, goal, done) {
   const m = match;
   phase(type);
-  if (m.round) roundCaption();
+  if (hasTargets(m)) targetCaption();
   arena.dataset.cue = 'timing';
   const zone = [0.405, 0.295, 0.206][m.level];
   const cue = (m.cue = { from, to, seconds, goal, zone, done, elapsed: 0, label });
@@ -1528,7 +1538,6 @@ function timed(type, label, from, to, seconds, goal, done) {
   cue.button = $('#now');
   onPress(cue.button, hit);
   say('Tryck i det gröna!');
-  message('');
 }
 // Register a timed choice on contact, even if the player lifts their
 // finger after the deadline. Keyboard and assistive clicks have detail 0.
@@ -1536,11 +1545,11 @@ function onPress(button, action) {
   button.onpointerdown = (e) => {
     if (e.isPrimary && e.button === 0) {
       e.preventDefault();
-      action();
+      action(e.timeStamp);
     }
   };
   button.onclick = (e) => {
-    if (!e.detail) action();
+    if (!e.detail) action(e.timeStamp);
   };
 }
 function inGreen(c, u) {
@@ -1671,17 +1680,17 @@ function pick(type, title, options, from, to, seconds, done) {
   phase(type);
   arena.dataset.cue = 'pick';
   let target;
-  if (m.round) {
+  if (hasTargets(m)) {
     target = roundTarget(m.plan, m.moves.length, type, options);
     // The opening rounds offer at most three buttons. Keep their usual
     // order, including when a later option is the prescribed skill.
-    if (m.round.level === 0 && options.length > 3) {
+    if (m.round?.level === 0 && options.length > 3) {
       const first = options.slice(0, 3);
       if (!first.includes(target)) first[2] = target;
       options = first;
     }
     title = 'Välj ”' + target.label + '”';
-    roundCaption();
+    targetCaption();
   }
   m.cue = { from, to, seconds, done, options, elapsed: 0, label: title, target };
   controls.className = 'picking';
@@ -1710,19 +1719,32 @@ function pick(type, title, options, from, to, seconds, done) {
     '</div>';
   if (hasChoiceLimit(m)) startChoiceTimer(m.cue);
   $$('[data-choice]').forEach((el, i) => {
-    if (m.cue.timer) onPress(el, () => select(i));
+    if (m.cue.timer) onPress(el, (stamp) => select(i, stamp));
     else el.onclick = () => select(i);
   });
   say(title);
-  message('');
 }
-function select(i) {
+function select(i, stamp = lastFrame) {
   const m = match,
     c = m?.cue;
   if (!c?.options || !c.options[i] || m.paused || c.locked) return;
+  // An untimed choice can be waiting on a still frame. Both a correct
+  // move and a fall need to restart the animation.
+  if (!frameId) runClock();
+  // Count the time between the last drawn frame and contact as well. A
+  // slower display should not give extra speed points or extend the deadline.
+  const elapsed = c.elapsed + (lastFrame ? Math.max(0, stamp - lastFrame) / 1000 : 0);
+  if (m.choiceTimes && elapsed >= choiceSeconds - 1e-8) return missChoice();
   if (c.target && c.options[i] !== c.target) return missChoice(c.options[i]);
   c.locked = true;
   c.selected = c.options[i];
+  if (m.choiceTimes) {
+    m.choiceTimes.push(elapsed);
+    if (elapsed <= quickSeconds + 1e-8) {
+      message('Supersnabbt!', 0.8);
+      feedback.insertAdjacentHTML('afterbegin', svg('bolt'));
+    } else message('');
+  }
   const label = c.selected.label;
   const buttons = $$('[data-choice]');
   buttons.forEach((b, k) => {
@@ -1748,7 +1770,6 @@ function select(i) {
     c.timer.hidden = true;
     c.rate = floor ? (2.2 * c.seconds) / choiceSeconds : c.seconds / c.after;
   } else c.rate = floor ? 1.53 : 6;
-  if (!frameId) runClock();
 }
 function freeMove(running) {
   const m = match;
@@ -1887,7 +1908,8 @@ function storeScore() {
 }
 function finishPoints() {
   const m = match;
-  m.points = Math.round((3 * m.ratings.reduce((sum, c) => sum + c.score, 0)) / m.ratings.length);
+  m.breakdown = scoreSeries(m.ratings, m.choiceTimes);
+  m.points = m.breakdown.total;
   m.stars = 3;
   storeScore();
   chime(m.stars === 3);
@@ -1911,8 +1933,8 @@ function resultCopy(m, roundNumber, next) {
       early: 'För tidigt. Vänta tills pilen når det gröna fältet.',
       late: 'För sent. Tryck så fort pilen når det gröna fältet.',
       balance: 'Styr med korta tryck innan stjärnan lämnar det gröna.',
-      timeout: m.round
-        ? 'Tiden tog slut. Välj ”' + label + '” inom ' + secondsText(m.round.seconds) + ' sekunder.'
+      timeout: hasTargets(m)
+        ? 'Tiden tog slut. Välj ”' + label + '” inom ' + secondsText(m.round?.seconds ?? choiceSeconds) + ' sekunder.'
         : 'Tiden tog slut. Välj inom ' + choiceSeconds + ' sekunder när knapparna dyker upp.',
       wrong: 'Du valde ”' + chosen + '”. Välj ”' + label + '” nästa gång!',
     }[reason];
@@ -2082,10 +2104,11 @@ function finishParade() {
     '<section class="setup competition-setup" aria-label="Tävlingsstart">' +
     '<div class="team-line">VENDELSÖ GF <i></i> TM 1</div>' +
     '<h2>Fyra grenar, en tävling!</h2>' + competitionPath([]) +
+    levelPicker() +
+    '<p id="competition-rule" aria-live="polite"></p>' +
     (rankings.scores.alias
       ? '<label class="sharing-name"><input type="checkbox" id="share-results" checked> Dela poäng som <bdi></bdi></label>'
-      : '<p>Ett försök per gren. Samla upp till 1 200 poäng!</p>') +
-    levelPicker() +
+      : '') +
     '<button class="action purple" id="start">' + svg('play') + 'Starta Matta</button>' +
     '<button id="parade-again">' + svg('swap') + 'Se defileringen igen</button></section>';
   if ($('.sharing-name')) $('.sharing-name bdi').textContent = rankings.scores.alias;
@@ -2098,8 +2121,23 @@ function startEvent() {
   const { competition, level } = match;
   const branch = competition.scores.length;
   player.competitionLevel = levels[level];
-  newGame(branch, level, 'plan', competition);
+  const guided = level > 0 && branch !== 2;
+  newGame(branch, level, guided ? 'guided' : 'plan', competition);
+  if (guided && level === 2) match.choiceTimes = [];
   beginAttempt();
+}
+function eventFeedback(m) {
+  const last = m.branch === branches.length - 1;
+  if (m.failed?.reason === 'wrong' || m.failed?.reason === 'timeout') {
+    return '<p class="choice-miss">' + resultCopy(m).hint + '</p>';
+  }
+  if (m.choiceTimes && m.breakdown) {
+    return '<div class="score-split">' + (last ? branches[m.branch].title : '') +
+      '<span>Tajming ' + m.breakdown.timing + ' p</span>' +
+      '<span>' + svg('bolt') + 'Snabbhet ' + m.breakdown.speed + ' p</span></div>';
+  }
+  if (last) return '';
+  return '<p>' + (m.failed ? 'Du ramlade. Kämpa vidare i nästa gren!' : 'Snyggt jobbat!') + '</p>';
 }
 function competitionResult(m) {
   const { competition, branch, level } = m;
@@ -2126,15 +2164,15 @@ function competitionResult(m) {
   }
   const best = player.competitionBest[level];
   const hint = next
-    ? next.competitionHint
+    ? level > 0 && next.competitionPlan ? goalText(next.competitionPlan) : next.competitionHint
     : competition.record ? 'Nytt tävlingsrekord!' : best ? 'Rekord på ' + levels[level] + ' · ' + best + ' p' : 'Bra kämpat!';
   showDialog(
     next ? branches[branch].title + ' · ' + m.points + ' poäng' : 'Tävlingen är klar!',
-    (next ? '<p>' + (m.failed ? 'Du ramlade. Kämpa vidare i nästa gren!' : 'Snyggt jobbat!') + '</p>'
-      : svg('cup', 'competition-cup')) +
+    (next ? eventFeedback(m) : svg('cup', 'competition-cup')) +
     competitionPath(scores) +
-    '<div class="record">Totalt ' + sum + ' poäng<small>' + hint + '</small></div>' +
-    (!next && competition.unlocked ? '<p>Du har låst upp Min show!</p>' : '') +
+    (next ? '' : eventFeedback(m)) +
+    '<div class="record">Totalt ' + sum + ' poäng<small>' + hint +
+      (!next && competition.unlocked ? ' Du har låst upp Min show!' : '') + '</small></div>' +
     (next ? '<button class="action ' + next.color + '" id="next-event">Starta ' + next.title + ' ' + svg('arrow') + '</button>'
       : '<div class="primary-row final-actions">' +
         '<button class="action purple" id="again">' + svg('swap') + 'Tävla igen</button>' +
@@ -2672,7 +2710,7 @@ document.addEventListener('keydown', (e) => {
     const v = idx !== -1 ? idx : Number(e.key) - 1;
     if (Number.isInteger(v) && v >= 0 && v < m.cue.options.length) {
       e.preventDefault();
-      if (!e.repeat) select(v);
+      if (!e.repeat) select(v, e.timeStamp);
     }
   } else if ([' ', 'ArrowUp'].includes(e.key)) {
     e.preventDefault();

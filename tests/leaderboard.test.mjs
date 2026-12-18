@@ -1,12 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { localWorker, origin } from './local-worker.mjs';
-import { bestCards, points, validAlias } from '../src/scorecard.mjs';
+import { bestCards, points, scoreSeries, validAlias } from '../src/scorecard.mjs';
 
 const first = '1'.repeat(32);
 const other = '2'.repeat(32);
 const card = { athlete: 'custom', alias: 'Stjärna', level: 0, scores: [283, 269, 245, 220] };
 const empty = { alias: null, boards: [[], [], [], [], []] };
+
+test('tävlingspoäng ger högst 240 för tajming och 60 för snabbhet på Svår', () => {
+  const perfect = [{ score: 100 }, { score: 100 }];
+  const mixed = [{ score: 80 }, { score: 95 }, { score: 92 }, { score: 93 }];
+  assert.deepEqual(scoreSeries(perfect), { timing: 300, speed: 0, total: 300 });
+  assert.deepEqual(scoreSeries(mixed), { timing: 270, speed: 0, total: 270 });
+  for (const [seconds, speed] of [[0, 60], [0.5, 60], [0.75, 50], [1, 40], [1.5, 20], [1.95, 2]]) {
+    for (const count of [2, 5, 9]) {
+      assert.deepEqual(scoreSeries(perfect, Array(count).fill(seconds)), { timing: 240, speed, total: 240 + speed });
+    }
+  }
+  // Cap each answer before averaging. A very early tap cannot offset a late one.
+  assert.deepEqual(scoreSeries(mixed, [0.1, 0.5, 1, 1.5, 1.9]), { timing: 216, speed: 37, total: 253 });
+  assert.deepEqual(scoreSeries(perfect, [0.12, 2]), { timing: 0, speed: 0, total: 0 });
+});
 
 function service(t, options) {
   const worker = localWorker(options);

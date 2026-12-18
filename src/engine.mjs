@@ -5,6 +5,7 @@ import * as look from './look.mjs';
 import { editAvatar } from './editor.mjs';
 import { paintAvatar } from './portrait.mjs';
 import { setupRankings } from './rankings.mjs';
+import { choiceSeconds, quickSeconds, scoreSeries } from './scorecard.mjs';
 import * as program from './program.mjs';
 import * as rounds from './rounds.mjs';
 import * as dance from './dance.mjs';
@@ -33,6 +34,7 @@ window.Gymnast = {
   dance: { ...dance, clip, preview },
   program,
   rounds,
+  scoring: { choiceSeconds, quickSeconds, scoreSeries },
   look,
   paintAvatar,
   setupRankings,

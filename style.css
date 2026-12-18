@@ -987,6 +987,38 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
 #speed {width:4.57em}
 
 /* Tävling */
+#arena.competition:not([data-branch="2"]) #feedback:not(:empty) {
+  display:flex; align-items:center; gap:.21em;
+  left:3.3%; top:26%; bottom:auto; transform:rotate(-5deg);
+  font-size:min(2.15cqw,3.8cqh); color:#753300; -webkit-text-stroke:0;
+  padding:.25em .65em .32em .36em; border:.12em solid white;
+  border-radius:1.2em; background:linear-gradient(#fff9ac,#ffd544);
+  filter:drop-shadow(0 .13em #bb690b) drop-shadow(0 .16em .18em #58340055);
+  animation:quick-choice .24s ease-out;
+}
+#arena.competition #feedback .icon {width:1.3em;height:1.3em}
+@keyframes quick-choice {
+  from {scale:.65;opacity:0}
+  65% {scale:1.12}
+}
+@media (max-aspect-ratio:1/1) {
+  #arena.competition:not([data-branch="2"]) #feedback:not(:empty) {
+    font-size:min(4.2cqw,2.52cqh);top:28%;
+  }
+}
+#competition-rule {margin:0;line-height:1.22}
+.competition-setup:has(.sharing-name) {gap:.39em}
+.competition-result .score-split {
+  display:flex;align-items:center;justify-content:center;gap:.45em;
+  color:#164887;font:400 .94em/1.15 var(--display);
+}
+.score-split span {
+  display:flex;align-items:center;gap:.15em;
+  padding:.33em .6em;border-radius:1em;background:#ddecff;
+}
+.score-split span:last-child {color:#753300;background:#fff0af;padding-left:.3em}
+.score-split svg {height:1.1em;width:1.1em}
+.competition-result .choice-miss {color:#952e46}
 #arena.competition:not([data-branch="5"]) ~ .toolbar .branch {
   flex-direction:column; gap:.04em; font-size:calc(.39 * var(--control)); padding-inline:.9em;
 }
@@ -1033,14 +1065,14 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
   .competition-path {gap:.22em}
   .competition-path li span:last-of-type {font-size:.78em}
 }
-@media (max-height:750px) {
-  #modal.competition-result {font-size:min(4.33vw,2.95dvh,21px)}
+@media (max-height:810px) {
+  #modal.competition-result {font-size:min(4.33vw,2.8dvh,21px)}
   #modal.competition-result .dialog-body {padding-block:3dvh 4dvh}
   #modal.competition-result .competition-cup {width:2.75em;height:2.75em}
   .competition-result .competition-path {margin:.58em 0}
 }
 @media (max-height:565px) and (orientation:landscape) {
-  #modal.competition-result {width:min(94%,146dvh);font-size:min(3.9dvh,17px)}
+  #modal.competition-result {width:min(94%,146dvh);font-size:min(3.8dvh,17px)}
   .competition-result .competition-path {margin:.58em 0 .36em}
   .competition-path .event-art {width:4em}
   #modal.competition-result .competition-cup {width:1.86em;height:1.86em;position:absolute;left:8%;top:5%}

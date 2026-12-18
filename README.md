@@ -37,7 +37,15 @@ Tryck på **Nu kör vi!** för att gå direkt till starten eller på **Se defile
 2. På **Matta** gör du rondat, flickis och grupperad salto. I **Hopp** gör du en sträckt volt framåt med helskruv. Tryck när pilen är i det gröna fältet, även när du landar.
 3. I **Handstående** håller du balansen med pilarna. På **Trampolin** avslutar du med stjärnhopp, grupperad volt, grupperad salto och landning.
 
-Du har ett försök per gren. Om du ramlar får du noll poäng i den grenen och kan fortsätta tävlingen. Efter varje försök kan du se en repris innan du går vidare. Du kan få 300 poäng per gren och totalt 1 200 poäng. Spelet sparar ditt bästa tävlingsresultat på varje svårighetsgrad under **Mina medaljer**.
+Alla gör samma serie i tävlingen. Svårighetsgraden avgör hur du spelar Matta, Hopp och Trampolin.
+
+- **Lätt** visar rörelserna åt dig. Tryck när pilen är i det gröna fältet.
+- **Medel** låter dig välja rätt rörelse, riktning och skruv, precis som i Banor. Du har gott om tid att läsa och välja. När pilen visas gäller det fortfarande att trycka i det gröna.
+- **Svår** ger dig två sekunder för varje val. Klockan börjar om vid nästa val och stannar när du pausar. Du kan få upp till 240 poäng för tajming och 60 för snabbhet. Svarar du rätt inom en halv sekund visas **⚡ Supersnabbt!** och valet ger 60 snabbhetspoäng. Därefter minskar poängen jämnt, till 40 efter en sekund och 20 efter en och en halv. Grenens snabbhetspoäng är snittet för alla val i grenen.
+
+I **Handstående** är det alltid balansen som avgör poängen. På Lätt och Medel ger tajmingen upp till 300 poäng i de andra grenarna.
+
+Du har ett försök per gren. Om du väljer fel, låter tiden gå ut eller ramlar får du noll poäng i den grenen och kan fortsätta tävlingen. Efter varje försök kan du se en repris innan du går vidare. Du kan få 300 poäng per gren och totalt 1 200 poäng. Spelet sparar ditt bästa tävlingsresultat på varje svårighetsgrad under **Mina medaljer**.
 
 Du tjänar stjärnor och medaljer som vanligt. Dina egna planerade varv och upplåsta banor påverkas inte. **Börja om tävlingen** i pausmenyn tar dig tillbaka till defileringen.
 
