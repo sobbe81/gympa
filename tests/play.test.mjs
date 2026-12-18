@@ -200,9 +200,10 @@ test('fritt mattvarv på telefon med två flickisar och pikerad salto', async (t
   );
   await p.tap('#retry');
   assert.equal(await current(p), 'free-floor');
+  assert.ok(await p.isHidden('#choice-timer'));
   await p.tap('#home');
   await p.tap('[data-event="0"]');
-  assert.equal(await p.getAttribute('[data-mode="free"]', 'aria-pressed'), 'true');
+  assert.equal(await p.getAttribute('[data-mode="rounds"]', 'aria-pressed'), 'true');
 });
 test('redigera, ångra och spara ett eget mattvarv samt landa efter sista rörelsen', async (t) => {
   const p = await openGame(t, 812, 375, true);
@@ -219,6 +220,7 @@ test('redigera, ångra och spara ett eget mattvarv samt landa efter sista rörel
   await p.tap('#confirm-plan');
   await p.reload();
   await p.tap('[data-event="0"]');
+  await p.tap('[data-mode="plan"]');
   assert.equal(await p.locator('.trail span').count(), 3);
   await p.tap('#start');
   for (const move of ['Handvolt', 'Rondat', 'Flickis', 'Landa!']) await timeAction(p, move, true);
@@ -631,6 +633,8 @@ test('studsmattans tangent och tidtagning fungerar även med en äldre skadad pr
   assert.equal(await p.getAttribute('.athlete-art', 'data-id'), '0');
   await p.keyboard.press('4');
   assert.equal(await current(p), 'ready');
+  assert.equal(await p.getAttribute('[data-mode="rounds"]', 'aria-pressed'), 'true');
+  await p.click('[data-mode="plan"]');
   assert.match(await p.textContent('#program'), /Stjärnhopp/);
   await p.click('[data-level="2"]');
   await p.click('#start');
@@ -945,10 +949,40 @@ test('Svår på studsmatta, missad riktning och nio val med tangentbord utan gam
 const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('gympastjarnan-1')));
 async function openCourse(p, index) {
   await p.tap('[data-event="' + index + '"]');
-  await p.tap('[data-mode="rounds"]');
+  assert.deepEqual(await p.locator('[data-mode]').allTextContents(), ['Banor', 'Kör fritt', 'Planera varv']);
+  assert.equal(await p.getAttribute('[data-mode][aria-pressed="true"]', 'data-mode'), 'rounds');
   assert.equal(await p.locator('[data-round]').count(), 8);
   assert.ok(await p.isHidden('.levels'));
 }
+test('Banor öppnas först även med gamla lägesval och fortsätter på nästa upplåsta varv', async (t) => {
+  const p = await openGame(t, 1024, 768, true, () => {
+    if (localStorage.getItem('gympastjarnan-1')) return;
+    localStorage.setItem(
+      'gympastjarnan-1',
+      JSON.stringify({
+        modes: ['plan', 'free', 'free', 'plan'],
+        roundScores: [[250], [240, 280], [], [258, 256, 265]],
+      })
+    );
+  });
+  for (const [index, round] of [
+    [0, 1],
+    [1, 2],
+    [3, 3],
+  ]) {
+    await openCourse(p, index);
+    assert.equal(await p.getAttribute('[data-round][aria-pressed="true"]', 'data-round'), String(round));
+    await p.tap('[data-mode="free"]');
+    await p.tap('#start');
+    await p.tap('#pause');
+    await p.tap('#restart');
+    assert.equal(await p.getAttribute('[data-mode="free"]', 'aria-pressed'), 'true');
+    await p.tap('#home');
+  }
+  await p.reload();
+  await openCourse(p, 3);
+  assert.equal(await p.locator('[data-round].cleared').count(), 3);
+});
 test('Banor från stillastående, fel val, klocka, omstart, repris och sparad upplåsning', async (t) => {
   const p = await openGame(t, 820, 1180, true);
   await start(p, 0, 2, true, 'free');

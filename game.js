@@ -77,10 +77,6 @@ function loadPlayer() {
     avatar,
     id: avatar && data.id === 3 ? 3 : names[data?.id] && Number.isInteger(data.id) ? data.id : 0,
     sound: data?.sound !== false,
-    modes: branches.map((_, i) => {
-      const mode = data?.modes?.[i];
-      return courses[i].length && (mode === 'free' || mode === 'rounds') ? mode : 'plan';
-    }),
     roundScores: readRoundScores(data?.roundScores),
     floor: validFloor(data?.floor),
     vault: validVault(data?.vault),
@@ -619,7 +615,7 @@ function updateBoard() {
   $('.branch .stars').innerHTML = stars(count);
   $('.branch').setAttribute('aria-label', title + ' · ' + count + ' av 3 stjärnor');
 }
-function newGame(branch, level) {
+function newGame(branch, level, mode = 'plan') {
   closeDialog();
   setView(true);
   arena.dataset.branch = branch;
@@ -630,7 +626,7 @@ function newGame(branch, level) {
     reduced: reduced.matches,
     time: 0,
     paused: false,
-    mode: player.modes[branch],
+    mode,
     timeline: [],
     stars: 0,
     points: 0,
@@ -673,8 +669,10 @@ function trail(series) {
   }
   return series.map((move) => '<span>' + describe(move) + '</span>').join(svg('right'));
 }
-function prepare(branch, level = levels.indexOf(player.level[branch]), roundIndex) {
-  newGame(branch, level);
+// Open courses from the main menu. Retries and edits keep the active mode.
+function prepare(branch, mode = courses[branch].length ? 'rounds' : 'plan', roundIndex) {
+  const level = levels.indexOf(player.level[branch]);
+  newGame(branch, level, mode);
   ding();
   phase('ready');
   const m = match;
@@ -694,9 +692,9 @@ function prepare(branch, level = levels.indexOf(player.level[branch]), roundInde
     (branch === 2
       ? '<p>' + config.rule + '</p>'
       : '<div class="tabs" role="group" aria-label="Spelsätt">' +
+        chip(svg('flag') + 'Banor', 'data-mode="rounds"') +
         chip('Kör fritt', 'data-mode="free"') +
         chip('Planera varv', 'data-mode="plan"') +
-        chip(svg('flag') + 'Banor', 'data-mode="rounds"') +
         '</div>' +
         '<div id="program"></div>') +
     '<div class="level-title"><span>Svårighetsgrad</span><small id="best"></small></div>' +
@@ -725,8 +723,6 @@ function prepare(branch, level = levels.indexOf(player.level[branch]), roundInde
     (el) =>
       (el.onclick = () => {
         m.mode = el.dataset.mode;
-        player.modes[branch] = m.mode;
-        save();
         ding();
         refreshProgram();
         render();
@@ -1145,7 +1141,7 @@ function pause() {
     }
   );
   $('#resume').onclick = dismissDialog;
-  $('#restart').onclick = () => (m.show ? perform() : prepare(m.branch, undefined, m.roundIndex));
+  $('#restart').onclick = () => (m.show ? perform() : prepare(m.branch, m.mode, m.roundIndex));
   $('#leave').onclick = goHome;
 }
 function appendClip(move) {
@@ -1884,12 +1880,12 @@ function result() {
   );
   modal.className = m.failed ? 'results missed' : 'results';
   if (m.round) modal.classList.add('round-results');
-  if (next) $('#next-round').onclick = () => prepare(m.branch, undefined, roundNumber);
+  if (next) $('#next-round').onclick = () => prepare(m.branch, 'rounds', roundNumber);
   $('#retry').onclick = () => {
-    prepare(m.branch, m.round ? undefined : m.level, m.roundIndex);
+    prepare(m.branch, m.mode, m.roundIndex);
     start();
   };
-  $('#new-plan').onclick = () => prepare(m.branch, m.round ? undefined : m.level, m.roundIndex);
+  $('#new-plan').onclick = () => prepare(m.branch, m.mode, m.roundIndex);
   $('#menu-link').onclick = goHome;
   $('#replay').onclick = replay;
   if ($('#unlocked'))

@@ -27,6 +27,10 @@ Tryck på namnet för att byta gymnast och på **Ändra** för att ändra namn e
 
 ## Spela första varvet
 
+Välj **Matta**. **Banor** är förvalt och ligger först, följt av **Kör fritt** och **Planera varv**. Tryck på **Starta varv 1** och följ serien **flickis → landa**. Välj rörelsen innan tiden tar slut och tryck när pilen är i det gröna fältet.
+
+## Spela TM 1-serien
+
 1. Välj **Matta** och **Planera varv**. Den förvalda TM 1-serien är **rondat → flickis → grupperad salto**.
 2. Börja på **Lätt** och tryck på **Starta**. Gymnasten springer fram.
 3. Tryck på rörelsens knapp när pilen är i det gröna fältet. Gör samma sak för nästa rörelse och till sist för **Landa!** Du kan också trycka på mellanslag eller ↑.
@@ -43,7 +47,7 @@ På **Svår** har du **2 sekunder per val** på matta, hopp och studsmatta. Kloc
 
 ## Banor
 
-Välj **Matta**, **Hopp** eller **Studsmatta** och sedan **Banor**. Varje bana har åtta varv. På matta börjar du med **flickis → landa** från stillastående. Nästa varv är **rondat → flickis → landa**. I fjärde varvet kör du TM 1-serien med grupperad salto.
+**Banor** öppnas direkt när du väljer **Matta**, **Hopp** eller **Studsmatta** från huvudmenyn. Varje bana har åtta varv. På matta börjar du med **flickis → landa** från stillastående. Nästa varv är **rondat → flickis → landa**. I fjärde varvet kör du TM 1-serien med grupperad salto.
 
 1. Titta på bilderna och tryck på **Starta varv 1**. Läs vilken rörelse du ska välja och tryck på rätt knapp innan klockan går ut.
 2. När pilen visas ska du trycka i det gröna fältet. Följ hela serien, även landningen. Varje val i luften får en ny nedräkning.
