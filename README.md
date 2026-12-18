@@ -41,7 +41,9 @@ Alla gör samma serie i tävlingen. Svårighetsgraden avgör hur du spelar Matta
 
 - **Lätt** visar rörelserna åt dig. Tryck när pilen är i det gröna fältet.
 - **Medel** låter dig välja rätt rörelse, riktning och skruv, precis som i Banor. Du har gott om tid att läsa och välja. När pilen visas gäller det fortfarande att trycka i det gröna.
-- **Svår** ger dig två sekunder för varje val. Klockan börjar om vid nästa val och stannar när du pausar. Du kan få upp till 240 poäng för tajming och 60 för snabbhet. Svarar du rätt inom en halv sekund visas **⚡ Supersnabbt!** och valet ger 60 snabbhetspoäng. Därefter minskar poängen jämnt, till 40 efter en sekund och 20 efter en och en halv. Grenens snabbhetspoäng är snittet för alla val i grenen.
+- På **Svår** visar den gula rutan ovanför knapparna vilket moment du ska välja. Titta på bilden och det stora namnet. Under **Nästa val** ser du vad som kommer sedan. Klockan ger dig två sekunder för varje val och stannar när du pausar.
+
+På Svår kan du få upp till 240 poäng för tajming och 60 för snabbhet i de här tre grenarna. Svarar du rätt inom en halv sekund visas **⚡ Supersnabbt!** och valet ger 60 snabbhetspoäng. Därefter minskar poängen jämnt, till 40 efter en sekund och 20 efter en och en halv. Grenens snabbhetspoäng är snittet för alla val i grenen.
 
 I **Handstående** är det alltid balansen som avgör poängen. På Lätt och Medel ger tajmingen upp till 300 poäng i de andra grenarna.
 

@@ -942,7 +942,8 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
   box-shadow:0 .14em #082d70, 0 .24em .44em #06276060;
   pointer-events:none;
 }
-#choice-timer svg {width:1.13em; height:1.13em; color:var(--timer-accent)}
+.choice-clock {display:flex;align-items:center;gap:inherit}
+#choice-timer .choice-clock svg {width:1.13em; height:1.13em; color:var(--timer-accent)}
 #choice-timer .remaining {min-width:2.22em; text-align:center; text-shadow:0 .07em #06214b77}
 .time-track {
   display:block; overflow:hidden; width:8.1em; height:.59em;
@@ -987,6 +988,62 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
 #speed {width:4.57em}
 
 /* Tävling */
+/* Keep the prompt close to the answers without moving any of the buttons. */
+#choice-timer.choice-guide {
+  width:min(21em,92cqw); font-size:min(2.12cqw,2.94cqh);
+  padding:.25em .32em; gap:.55em; border-radius:1em;
+  color:#082c68; background:linear-gradient(#fff290,#ffd338);
+  box-shadow:0 .14em #bd6c0b,0 .23em .42em #122e5d60;
+}
+.choice-guide .pose-icon, .choice-guide .turn-icon {
+  display:grid;place-items:center;flex:none;width:2.44em;aspect-ratio:1;
+  background-color:white;border-radius:.68em;
+}
+.choice-guide .turn-icon svg {width:80%;height:80%;color:#0a58bc}
+.guide-copy {display:grid;gap:.12em;text-align:left;flex:1}
+.guide-copy strong {font-size:1.27em;font-weight:400}
+.guide-copy small, .next-choice {
+  display:flex;align-items:center;gap:.28em;color:#694006;font-size:.83em;
+}
+.guide-copy small svg, .next-choice svg {width:.74em;height:.74em}
+.choice-guide .choice-clock {
+  display:grid;grid-template-columns:auto auto;align-content:center;
+  gap:.21em .27em;padding:.35em .52em;color:white;border-radius:.72em;
+  background:linear-gradient(#155ab9,#103e91);
+}
+.choice-guide .time-track {width:100%;height:.34em;grid-column:span 2;grid-row:2}
+.choice-guide.urgent .choice-clock {background:linear-gradient(#df3732,#b31b2c)}
+.choice-guide + .move-row .chosen {border-color:white}
+.next-choice {
+  position:absolute;bottom:calc(100% + 1.65cqh);pointer-events:none;
+  padding:.33em .72em;white-space:nowrap;font:400 min(2cqw,3.55cqh)/1 var(--display);
+  background:#fff9dd;border:2px solid white;border-radius:1em;box-shadow:0 .13em #205aa2;
+}
+.next-choice b {color:#093469;font-weight:400}
+@media (min-aspect-ratio:3/2), (orientation:landscape) and (max-height:500px) {
+  #controls.picking:has(.choice-guide) {bottom:3.92%}
+  #choice-timer.choice-guide {
+    font-size:min(2.54cqw,3.55cqh);width:32em;bottom:calc(100% + 1.6cqh);
+    padding:.16em .27em;gap:.46em;
+  }
+  .choice-guide .pose-icon, .choice-guide .turn-icon {width:1.72em;border-radius:.5em}
+  .guide-copy {display:flex;align-items:center;gap:.7em}
+  .guide-copy strong {font-size:1.16em}
+  .guide-copy small {border-left:.1em solid #b17a24;padding:.2em 0 .2em .8em;font-size:.89em}
+  .choice-guide .choice-clock {display:flex;padding:.24em .44em;gap:.29em}
+  .choice-guide .time-track {width:3.52em;height:.45em}
+}
+@media (max-aspect-ratio:1/1) {
+  #controls.picking:has(.choice-guide) {bottom:3.35%}
+  #choice-timer.choice-guide {font-size:min(4.44cqw,2.52cqh);bottom:calc(100% + 1.12cqh)}
+  .next-choice {font-size:min(4.6cqw,2.52cqh)}
+}
+@media (min-aspect-ratio:5/9) and (max-aspect-ratio:1/1) {
+  #controls.picking:has(.choice-guide) {bottom:2.55%}
+  #choice-timer.choice-guide {padding-block:.1em}
+  .choice-guide .pose-icon, .choice-guide .turn-icon {width:2.21em}
+  .choice-guide .choice-clock {padding-block:.25em}
+}
 #arena.competition:not([data-branch="2"]) #feedback:not(:empty) {
   display:flex; align-items:center; gap:.21em;
   left:3.3%; top:26%; bottom:auto; transform:rotate(-5deg);

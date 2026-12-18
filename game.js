@@ -17,7 +17,7 @@ const choiceRule = 'Du har ' + choiceSeconds + ' sekunder per val. Hinner du int
 const competitionRules = [
   'Ett försök per gren. Samla upp till 1 200 poäng!',
   'Välj rätt rörelser utan tidspress. Fel val ger 0 poäng i grenen.',
-  'Välj rätt inom ' + choiceSeconds + ' sekunder! Du kan få 240 p för tajming och 60 p för snabbhet.',
+  choiceSeconds + ' sekunder per val. Upp till 240 p för tajming och 60 p för snabbhet.',
 ];
 const secondsText = (seconds) => String(seconds).replace('.', ',');
 const { courses, readRoundScores, roundTarget } = Gymnast.rounds;
@@ -586,7 +586,10 @@ function sceneState(m) {
     view.t = m.progress;
     view.shift = portrait ? -0.004 : 0.014;
     view.space = portrait ? 1.22 : 1.133;
-    view.safe = portrait ? [0.286, m.mode === 'plan' ? 0.753 : 0.673] : [0.216, 0.749];
+    // Reserve room for the guide throughout the event, even between
+    // prompts, so the camera stays steady as the controls change.
+    if (m.choiceTimes) view.safe = [0.286, portrait ? 0.656 : 0.665];
+    else view.safe = portrait ? [0.286, m.mode === 'plan' ? 0.753 : 0.673] : [0.216, 0.749];
     if (m.reduced && m.branch !== 3) view.view = 1;
   }
   return view;
@@ -780,8 +783,10 @@ function setupLevels(m) {
     buttons.forEach((el, k) => el.setAttribute('aria-pressed', k === i));
     const best = m.competition ? player.competitionBest[i] : player.results[m.branch][i].points;
     $('#best').textContent = best ? 'Rekord ' + best + ' p' : '';
-    if (m.competition) $('#competition-rule').textContent = competitionRules[i];
-    else if (m.branch !== 2) refreshProgram();
+    if (m.competition) {
+      const first = i === 2 ? 'Välj ”' + describe(teamFloor[0]) + '” först. ' : '';
+      $('#competition-rule').textContent = first + competitionRules[i];
+    } else if (m.branch !== 2) refreshProgram();
   }
   buttons.forEach((el, i) => {
     el.onclick = () => {
@@ -1536,6 +1541,11 @@ function timed(type, label, from, to, seconds, goal, done) {
     '</span><kbd>Mellanslag</kbd></button>';
   cue.pointer = $('.marker');
   cue.button = $('#now');
+  if (m.choiceTimes) {
+    const next = nextChoice(m);
+    if (next) controls.insertAdjacentHTML('afterbegin',
+      '<div class="next-choice">Nästa val ' + svg('right') + '<b>' + next + '</b></div>');
+  }
   onPress(cue.button, hit);
   say('Tryck i det gröna!');
 }
@@ -1634,16 +1644,38 @@ function stepFall(dt) {
   if (last < contact && m.progress >= contact) note(134, 0.17, 0, 61, 0.066);
   if (m.fallTime >= m.fallDuration + 0.38) result();
 }
+// Preview the next button label from the fixed plan. On the floor the
+// selected skill is still ahead of us. In the air it is already in moves.
+function nextChoice(m) {
+  const index = m.moves.length;
+  if (m.phase === 'direction') return describe(m.plan[index - 1], true);
+  if (m.phase === 'shape') return twistLabels[m.plan[index - 1].twist];
+  const move = m.plan[index];
+  if (!move) return '';
+  if (move.kind === 'rebound') return bounceGroups[bounceGroup(move)].title;
+  if (move.kind === 'vault' || move.kind === 'flip') return describe(move, true);
+  return floorChoiceLabel(m.plan[index + 1] ?? { kind: 'land' });
+}
+function choiceGuide(m, target) {
+  const art = m.phase === 'twist'
+    ? '<span class="turn-icon">' + svg(target.twist ? 'full-turn' : 'no-turn') + '</span>'
+    : illustration(target.move ?? { ...target, back: m.segment.clip.back });
+  const next = nextChoice(m);
+  return art + '<span class="guide-copy"><strong>' + target.label + '</strong>' +
+    '<small>' + (next ? 'Nästa val ' : 'Sedan ') + svg('right') + (next || 'Landa') + '</small></span>';
+}
 // A choice shares the animation clock, so pause, switching tabs and a
 // restart cannot leave a separate timeout running behind the game.
 function startChoiceTimer(c) {
   c.seconds = match.round?.seconds ?? choiceSeconds;
+  const guide = match.choiceTimes ? choiceGuide(match, c.target) : '';
   controls.insertAdjacentHTML(
     'afterbegin',
-    '<div id="choice-timer" role="timer" aria-label="Tid kvar att välja">' +
+    '<div id="choice-timer"' + (guide ? ' class="choice-guide"' : '') + '>' + guide +
+      '<span class="choice-clock" role="timer" aria-label="Tid kvar att välja">' +
       svg('stopwatch') +
       '<span class="time-track" aria-hidden="true"><i></i></span><span class="remaining"></span>' +
-      '</div>'
+      '</span></div>'
   );
   c.timer = $('#choice-timer');
   c.fill = c.timer.querySelector('i');
@@ -1771,16 +1803,16 @@ function select(i, stamp = lastFrame) {
     c.rate = floor ? (2.2 * c.seconds) / choiceSeconds : c.seconds / c.after;
   } else c.rate = floor ? 1.53 : 6;
 }
+function floorChoiceLabel(move) {
+  return move.kind === 'flip' ? (move.back ? 'Salto' : 'Frivolt') : describe(move);
+}
 function freeMove(running) {
   const m = match;
   const available =
     m.segment.clip.kind === 'stand'
       ? [{ kind: 'roundoff' }, { kind: 'flick' }, { kind: 'wheel' }]
       : choices(m.moves);
-  const options = available.map((move) => ({
-    label: move.kind === 'flip' ? (move.back ? 'Salto' : 'Frivolt') : describe(move),
-    move,
-  }));
+  const options = available.map((move) => ({ label: floorChoiceLabel(move), move }));
   if (!running) options.push({ label: 'Landa', move: { kind: 'land' } });
   pick(
     'free-floor',
@@ -1793,7 +1825,7 @@ function freeMove(running) {
       if (m.next.kind === 'land') landing(0.69);
       else {
         const finish = m.next;
-        const label = finish.kind === 'flip' ? (finish.back ? 'Salto' : 'Frivolt') : describe(finish, true);
+        const label = floorChoiceLabel(finish);
         timed('floor', label, 0.69, 1, (running ? 1.95 : 1.72) * [1, 0.85, 0.72][m.level], 0.619, () =>
           beginSegment(finish)
         );

@@ -1003,6 +1003,7 @@ test('Svår på matta ger två sekunder per val, även efter paus, med fall vid 
   await p.tap('[data-mode="free"]');
   await p.tap('#start');
   assert.equal(await countdown(p), '2,0 s');
+  assert.equal(await p.locator('.choice-guide').count(), 0);
   await skip(p, 750);
   assert.equal(await countdown(p), '1,3 s');
   const fill = () => p.getAttribute('#choice-timer i', 'style');
@@ -1123,15 +1124,21 @@ const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('gympastja
 // Competition uses a fixed series, even if the player edited every training plan.
 async function guidedEvent(p, branch, choose = (label) => pick(p, label, true)) {
   if (branch === 2) return holdBalance(p, true);
+  const hard = (await saved(p)).competitionLevel === 'Svår';
+  const timed = async (label, next) => {
+    await until(p, '#now.hit-zone:enabled');
+    assert.deepEqual(await p.locator('.next-choice b').allTextContents(), hard && next ? [next] : []);
+    await timeAction(p, label, true);
+  };
   if (branch === 0) {
-    for (const move of ['Rondat', 'Flickis', 'Salto']) {
+    for (const [move, next] of [['Rondat', 'Flickis'], ['Flickis', 'Salto'], ['Salto', 'Grupperad salto']]) {
       await choose(move);
-      await timeAction(p, move, true);
+      await timed(move, next);
     }
     await choose('Grupperad salto');
     await choose('Ingen skruv');
   } else if (branch === 1) {
-    await timeAction(p, 'Hoppa!', true);
+    await timed('Hoppa!', 'Sträckt volt');
     await choose('Sträckt volt');
     await choose('Helskruv');
   } else {
@@ -1140,13 +1147,13 @@ async function guidedEvent(p, branch, choose = (label) => pick(p, label, true)) 
       ['Volt framåt', 'Grupperad volt'],
       ['Salto bakåt', 'Grupperad salto'],
     ]) {
-      await timeAction(p, direction === 'Hopp' ? 'Hoppa!' : 'Studsa!', true);
+      await timed(direction === 'Hopp' ? 'Hoppa!' : 'Studsa!', direction);
       await choose(direction);
       await choose(shape);
       await choose('Ingen skruv');
     }
   }
-  await timeAction(p, 'Landa!', true);
+  await timed('Landa!');
 }
 
 // Both the unlock message and the final speed breakdown need to fit.
@@ -1227,6 +1234,7 @@ test('Tävling med egen gymnast, defilering, alla fyra grenar, repriser och spar
       await until(p, '[data-choice]:enabled');
       assert.equal(await p.textContent('#instruction'), 'Välj ”' + label + '”');
       assert.ok(await p.isHidden('#choice-timer'));
+      assert.equal(await p.locator('.choice-guide').count(), 0);
       if (label === 'Rondat' || label === 'Helskruv') await skip(p, 9000);
       await pick(p, label, true);
       assert.ok(await p.isHidden('#feedback'));
@@ -1294,11 +1302,26 @@ test('Svår tävling mäter rätt val per gren, pausar klockan och delar summan 
   for (let i = 0; i < 4; i++) {
     if (i) await p.tap('#next-event');
     let n = 0;
+    let preview;
     await guidedEvent(p, i, async (label) => {
       await until(p, '[data-choice]:enabled');
       assert.equal(await countdown(p), '2,0 s');
       assert.equal(await p.textContent('#instruction'), 'Välj ”' + label + '”');
       assert.equal(await p.textContent('#sequence strong'), 'Svår');
+      if (preview) assert.equal(preview, 'Nästa val ' + label);
+      assert.equal(await p.textContent('.choice-guide strong'), label);
+      preview = await p.textContent('.choice-guide small');
+      assert.ok(await p.isVisible('.choice-guide .pose-icon, .choice-guide .turn-icon svg'));
+      assert.ok(await p.isVisible('.choice-guide [role="timer"]'));
+      // The guide is above the answers. None of the buttons gives away
+      // the answer with a different frame before the player has chosen.
+      const bounds = await p.locator('.choice-guide').boundingBox();
+      const row = await p.locator('.move-row').boundingBox();
+      assert.ok(bounds.y + bounds.height < row.y);
+      const frames = await p.locator('[data-choice]').evaluateAll((buttons) =>
+        buttons.map((b) => [getComputedStyle(b).border, getComputedStyle(b).outline].join(' '))
+      );
+      assert.equal(new Set(frames).size, 1);
       const delay = times[i][n++];
       await skip(p, delay);
       if (i === 0 && n === 2) {
@@ -1316,7 +1339,9 @@ test('Svår tävling mäter rätt val per gren, pausar klockan och delar summan 
       } else assert.ok(await p.isHidden('#feedback'));
     });
     assert.equal(n, times[i].length);
+    if (n) assert.equal(preview, 'Sedan Landa');
     await phase(p, 'result');
+    assert.equal(await p.locator('.choice-guide,.next-choice').count(), 0);
     const points = parseInt(await p.locator('.competition-path b').last().textContent());
     assert.ok(points > 0 && points <= 300);
     scores.push(points);
@@ -1370,7 +1395,7 @@ test('fel val eller två sekunder utan svar nollar bara grenen, även i luften',
   await p.tap('#again');
   await p.tap('#skip-parade');
   await p.tap('[data-level="2"]');
-  assert.match(await p.textContent('#competition-rule'), /2 sekunder.*240 p.*60 p/);
+  assert.match(await p.textContent('#competition-rule'), /Rondat.*2 sekunder.*240 p.*60 p/);
   await p.tap('#start');
   await skip(p, 2000);
   assert.equal(await countdown(p), '0,1 s');
