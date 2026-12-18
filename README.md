@@ -1,0 +1,105 @@
+# Gympastjärnan · Vendelsö GF · TM 1
+
+[Spela Gympastjärnan på GitHub Pages](https://sobbe81.github.io/gympa/).
+
+För att spela utan internet kan du bygga spelet med `npm ci` och `npm run build` och öppna `Gympastjarnan.html` i en webbläsare. Hela spelet finns i den filen. Du kan kopiera den till en annan dator och spela utan internet. Om en telefon bara visar en förhandsvisning behöver filen öppnas i en webbläsare som kör JavaScript.
+
+Spelet är en personlig, inofficiell tolkning av träningen i Vikingahallen. Spela med Mira, Ayla, Leo eller din egen gymnast. Alla bär svarta leggings och en svart långärmad dräkt med klarblått V och vit kant.
+
+## Spela i Safari på en iPad hemma
+
+1. Anslut Macen och iPaden till samma wifi hemma.
+2. Dubbelklicka på [Starta Gympa.command](Starta%20Gympa.command) i Finder på Macen. Om spelet redan delas kan du använda länken i det öppna Terminal-fönstret.
+3. Öppna hela adressen som visas i Safari på iPaden, inklusive `http://` och `:8765`. Spela gärna med iPaden liggande.
+
+Låt Macen vara vaken och Terminal-fönstret öppet för att iPaden ska kunna ladda spelet. När spelet har uppdaterats behöver du bara ladda om sidan i Safari. Tryck på **Ctrl+C** i Terminal-fönstret för att sluta dela. Om Macen får en ny wifi-adress startar du om delningen och använder den nya länken. Gymnast och stjärnor sparas per webbadress på iPaden.
+
+Den lokala delningen kräver Node.js på Macen. Andra på samma lokala nät kan också öppna spelet via länken. Endast den fristående spelfilen delas. Använd ditt vanliga hemnät, eftersom ett gästnät kan hindra enheterna från att nå varandra.
+
+## Skapa din egen gymnast
+
+1. Tryck på **Skapa egen** under gymnasten på startsidan. Skriv ett smeknamn.
+2. Utgå från **Tjej** eller **Kille** och välj fritt bland frisyrer, hårfärger, hudtoner, ögonfärger, glasögon och fräknar. **Slumpa** ger nya kombinationer.
+3. Dra i bilden eller använd pilarna för att vrida gymnasten. Tryck på **Hela kroppen** för att se dräkten.
+4. Välj **Spara gymnast**. Din gymnast är nu vald i alla fyra grenar och i **Min show**.
+
+Tryck på namnet för att byta gymnast och på **Ändra** för att ändra namn eller utseende. Det finns plats för en egen gymnast utöver de tre lagkamraterna. Om du stänger redigeraren med krysset behåller du den senast sparade gymnasten.
+
+## Spela första varvet
+
+1. Välj **Matta** och **Planera varv**. Den förvalda TM 1-serien är **rondat → flickis → grupperad salto**.
+2. Börja på **Lätt** och tryck på **Starta**. Gymnasten springer fram.
+3. Tryck på rörelsens knapp när pilen är i det gröna fältet. Gör samma sak för nästa rörelse och till sist för **Landa!** Du kan också trycka på mellanslag eller ↑.
+4. Trycker du för tidigt eller låter pilen passera det gröna fältet ramlar gymnasten. Du får noll poäng för försöket och behåller dina tidigare rekord. Tryck på **Försök igen** för att starta om direkt.
+5. Välj **Se repris**. Pausa, spola eller byt vinkel för att titta närmare på en rörelse eller se var du ramlade.
+
+## Välj själv
+
+**Kör fritt** låter dig bestämma under varvet. Tryck på knapparna eller använd motsvarande siffertangent. När mätaren visas gäller det att trycka i det gröna även i fritt läge.
+
+På **Svår** har du **2 sekunder per val** på matta, hopp och studsmatta. Klockan ovanför knapparna blir röd sista sekunden. Varje val får en ny nedräkning, även när du väljer skruv i luften. Hinner du inte välja ramlar gymnasten. Klockan stannar när du pausar. På **Lätt** och **Medel** kan du ta så lång tid du vill på dig att välja.
+
+**Planera varv** låter dig välja allt i förväg och träna på tajmingen. Tryck på **Ändra** för att bygga en egen serie eller välja ett annat hopp. I mattans byggare kan du ångra ett steg, ändra från en viss rörelse eller återställa **TM 1-serien**.
+
+## Banor
+
+Välj **Matta**, **Hopp** eller **Studsmatta** och sedan **Banor**. Varje bana har åtta varv. På matta börjar du med **flickis → landa** från stillastående. Nästa varv är **rondat → flickis → landa**. I fjärde varvet kör du TM 1-serien med grupperad salto.
+
+1. Titta på bilderna och tryck på **Starta varv 1**. Läs vilken rörelse du ska välja och tryck på rätt knapp innan klockan går ut.
+2. När pilen visas ska du trycka i det gröna fältet. Följ hela serien, även landningen. Varje val i luften får en ny nedräkning.
+3. Rätt serie och en lyckad landning låser upp **Nästa varv**. Om du väljer fel, väntar för länge eller missar det gröna ramlar gymnasten. Välj **Försök igen** för att spela samma varv.
+
+Du får först 4 sekunder per val. Tiden minskar för varje varv tills du har 1,6 sekunder i finalen. I början visas högst tre alternativ. Efter hand blir det fler val, svårare kombinationer och snabbare tajming. Dina vanliga inställningar för **Kör fritt** och **Planera varv** finns kvar.
+
+Gröna siffror med en bock visar avklarade varv. Tryck på en siffra för att spela om ett varv och försöka slå ditt rekord. Spelet sparar bästa poängen per varv i webbläsaren och öppnar nästa olösta varv när du kommer tillbaka. Du får en pokal när du klarat alla åtta i grenen. Banorna delar gymnast, stjärnor och medaljer med resten av spelet.
+
+## Grenar
+
+| Gren | Vad du kan göra |
+| --- | --- |
+| Matta | Börja med rondat, hjulning, handvolt eller frivolt. Efter rondat eller hjulning kan du fortsätta med flickis och salto bakåt. Koppla upp till fyra rörelser före den avslutande volten, eller landa tidigare. |
+| Hopp | Tajma avstampet på trampetten. Välj sträckt volt framåt, grupperad volt, pikvolt, rakt hopp, dubbel grupperad volt eller dubbel pikvolt. I fritt läge väljer du hopp och skruv i luften. |
+| Handstående | Håll stjärnans mitt i det gröna fältet med ← och →. Tryck kort för att finjustera och håll in för att korrigera mer. Du ramlar om mitten hamnar utanför det gröna. |
+| Studsmatta | Efter en liten förstuds gör du tre hopp i rad. Tryck på **Landa!** när pilen är i det gröna fältet på sista hoppet. Planera serien med **Ändra** eller välj riktning, hopp och skruv i luften. Prova stjärnhopp, grupperat hopp, pikhopp, grenhopp, framåtvolter och saltor bakåt. |
+
+Enkla volter och hopp kan göras utan skruv, med halvskruv, helskruv, ett och ett halvt varv eller dubbelskruv. Dubbla volter på trampett och studsmatta kan göras utan skruv, med halvskruv eller helskruv. Det förvalda hoppet på trampett är **sträckt volt framåt med helskruv**.
+
+Husknappen går till huvudmenyn. Pausa med pausknappen, **P** eller **Esc**. Högtalaren styr ljudet. Spelet pausar om du byter fönster under ett varv.
+
+## Repris och stjärnor
+
+- Reprisen återger det senaste försöket i fem kameravinklar. Växla mellan normal hastighet, halv fart och kvartsfart. Mellanslag pausar eller fortsätter, **K** byter kamera, ← och → stegar och **Esc** går tillbaka till resultatet.
+- Ett lyckat varv ger tre stjärnor, en medalj i grenen och upp till 300 poäng. Ju närmare mitten du träffar, desto fler poäng får du. I handstående får du fler poäng om du håller balansen nära mitten.
+- Det finns tolv stjärnor att samla. Redan vid nio låser du upp **Min show**, där du kan sätta ihop sex rörelser till musik. Har du redan låst upp den finns den kvar.
+- Alla gymnaster delar stjärnor och rekord. Namn, utseende, planer och resultat sparas i samma webbläsare om den tillåter lokal lagring. Om du flyttar filen eller byter enhet kan du få börja om. Inga speluppgifter skickas till Macen eller någon annan.
+
+## Om spelet
+
+Hallen bygger på [Vendelsö GF:s beskrivning av Vikingahallen](https://www.vendelsogf.se/sida/?ID=241344) och interiörbilder. Inredningen är anpassad till spelet. [Bildkällor och arbetsbeskrivningar](assets/BILDER.md) beskriver klubbmärket, dräkten, lokalen och menybilderna. Spelets rörelser är animerade för lek och ger ingen träningsinstruktion.
+
+## Publicera en ny version
+
+När du pushar till `main` testar GitHub Actions rörelser och spelregler, bygger spelet och publicerar den fristående filen som `index.html`. Du kan följa [publiceringen i Actions](https://github.com/sobbe81/gympa/actions/workflows/pages.yml). Adressen till spelet är densamma efter varje uppdatering.
+
+```sh
+git add .
+git diff --cached --stat
+git commit -m "Uppdatera spelet"
+git push
+```
+
+Källkoden i repot är offentlig. Granska fillistan före commit. De genererade filerna `gymnast.js` och `Gympastjarnan.html` behöver inte checkas in. Under **Settings → Pages → Build and deployment** ska **Source** vara **GitHub Actions**.
+
+## Utveckling
+
+[Startfilen](index.html) fungerar direkt från disk. [game.js](game.js) sköter menyer, styrning, poäng, ljud och repris. [style.css](style.css) styr utseendet. 3D-koden finns i [src](src/). [Rörelsemodellen](src/motion.mjs) beräknar kroppsställningar, stöd mot underlaget, skruv och flygbana. [Kameran](src/view.mjs) använder WebGL 2 via Three.js. Om WebGL 2 saknas används [en enklare Canvas-vy](src/canvas.mjs) med samma rörelser.
+
+[Redigeraren](src/editor.mjs) använder [utseendevalen](src/look.mjs) och [porträttvyn](src/portrait.mjs) för att visa samma gymnast som i spelet. [Studsmattan](src/trampoline.mjs) använder rörelsemodellens höjd och belastning för att animera duken.
+
+[Banorna](src/rounds.mjs) innehåller serier, tidsgränser och svårighetsgrad för varje varv. [Programmet](src/program.mjs) beskriver tillåtna kombinationer och hur rörelserna sätts ihop till en repris.
+
+Installera utvecklingsberoenden med `npm ci`. Kör `npm run build` efter ändringar. [Byggskriptet](scripts/build.mjs) skapar `gymnast.js` från modulerna i `src` och paketerar sedan spelet i en enda HTML-fil. Båda innehåller MIT-licensen för Three.js. Typsnittens OFL-licenser finns under [assets/fonts](assets/fonts/) och i den fristående filen.
+
+Kör `npx playwright install chromium` och sedan `npm test` för att testa rörelser, visning och styrning. Välj en annan installerad motor med `ENGINE=webkit` eller `ENGINE=firefox`. Exempelvis testar `ENGINE=webkit GAME_FILE=Gympastjarnan.html npm test` den fristående filen i WebKit. På Mac använder Chromium-testet Metal. Med `SOFTWARE=1 npm test` kan du testa med Chromiums vanliga inställningar för körning utan fönster.
+
+Om själva modellerna ändras kan `npm run art` skapa nya menybilder med Playwright/WebKit och `cwebp`. Kör sedan `npm run build`.
