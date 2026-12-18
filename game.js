@@ -2032,8 +2032,8 @@ function parade(level = levels.indexOf(player.competitionLevel)) {
   $('#pause').hidden = false;
   controls.innerHTML =
     '<button class="white-button" id="parade-sound" hidden></button>' +
-    '<button class="white-button" id="skip-parade" aria-label="Hoppa över defileringen">' +
-    'Hoppa över' + svg('right') + '</button>';
+    '<button class="white-button" id="skip-parade" aria-description="Gå direkt till tävlingsstarten">' +
+    'Nu kör vi!' + svg('right') + '</button>';
   $('#skip-parade').onclick = finishParade;
   $('#parade-sound').onclick = () => {
     if (player.sound) syncParadeMusic(match);

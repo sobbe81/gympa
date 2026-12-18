@@ -31,7 +31,7 @@ Välj **Tävling** i huvudmenyn eller tryck på **6**. Här tävlar du med en eg
 
 Din gymnast leder laget in på mattan med blå TM1-flaggor. Under de 30 sekunderna växlar laget mellan vanliga steg och höga knälyft i takt med den inspelade musiken. Alla vinkar till publiken när musiken tonar ut.
 
-Tryck på **Hoppa över** för att gå direkt till starten eller på **Se defileringen igen** för att se laget en gång till. Om ljudet är avstängt kan du trycka på **Slå på ljudet**. Om webbläsaren hindrar musiken från att starta visas knappen **Spela musik**.
+Tryck på **Nu kör vi!** för att gå direkt till starten eller på **Se defileringen igen** för att se laget en gång till. Om ljudet är avstängt kan du trycka på **Slå på ljudet**. Om webbläsaren hindrar musiken från att starta visas knappen **Spela musik**.
 
 1. Välj **Lätt**, **Medel** eller **Svår** för hela tävlingen. Tryck på **Starta Matta**.
 2. På **Matta** gör du rondat, flickis och grupperad salto. I **Hopp** gör du en sträckt volt framåt med helskruv. Tryck när pilen är i det gröna fältet, även när du landar.

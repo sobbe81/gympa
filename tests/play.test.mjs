@@ -1132,6 +1132,7 @@ test('Tävling med egen gymnast, defilering, alla fyra grenar, repriser och spar
   await p.keyboard.press('6');
   assert.equal(await current(p), 'parade');
   assert.match(await p.textContent('#instruction'), /TM1/);
+  assert.equal(await p.textContent('#skip-parade'), 'Nu kör vi!');
   const music = p.locator('#parade-audio');
   await waitForMusic(p, 0.05, 'parade-audio');
   assert.ok(await music.evaluate((a) => !a.muted && Math.abs(a.duration - 30) < 0.05));
@@ -1155,7 +1156,7 @@ test('Tävling med egen gymnast, defilering, alla fyra grenar, repriser och spar
   assert.equal(await current(p), 'parade');
   await waitForMusic(p, 0.05, 'parade-audio');
   assert.ok(await music.evaluate((a) => a.currentTime < 1));
-  await p.tap('#skip-parade');
+  await p.getByRole('button', { name: 'Nu kör vi!', exact: true }).tap();
   assert.ok(await music.evaluate((a) => a.paused));
   assert.equal(await p.getAttribute('[data-level="1"]', 'aria-pressed'), 'true');
   await p.tap('#start');
