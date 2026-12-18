@@ -1,4 +1,4 @@
-import { leaderboard } from './leaderboard.mjs';
+import { leaderboard, newCard } from './leaderboard.mjs';
 import { overall, validAlias } from './scorecard.mjs';
 
 const $ = (selector) => document.querySelector(selector);
@@ -16,11 +16,8 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
   const scores = leaderboard(serviceURL());
   const labels = [...branches.map((b) => b.title), 'Totalt'];
   const modal = $('#modal');
-  const retry = () => {
-    if (scores.pending && scores.issue !== 'alias') scores.sync();
-  };
-  window.addEventListener('online', retry);
-  retry();
+  window.addEventListener('online', scores.sync);
+  scores.sync();
 
   function dialog(title, html, back, style = 'ranking-settings') {
     showDialog(title, html, back);
@@ -30,11 +27,10 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
   // First competition only. Existing local nicknames are never published
   // automatically, and the player can always continue without sharing.
   function chooseAlias(done, back) {
-    const taken = scores.issue === 'alias';
-    dialog(taken ? 'Namnet är upptaget' : 'Ditt tävlingsnamn',
-      '<p>' + (taken
-        ? 'Välj ett annat smeknamn. Din tävling finns kvar.'
-        : 'Alla med länken kan se ditt smeknamn och dina poäng efter varje hel tävling.') + '</p>' +
+    dialog('Ditt tävlingsnamn',
+      '<p>' + (done
+        ? 'Alla med länken kan se ditt smeknamn och dina poäng. Varje tävling du delar får en egen rad.'
+        : 'Det nya namnet kommer att visas på alla dina delade resultat.') + '</p>' +
       '<form id="alias-form"><label for="alias">Smeknamn på topplistorna</label>' +
       '<input id="alias" maxlength="16" spellcheck="false" autocomplete="off" placeholder="Till exempel Stjärnan" aria-describedby="alias-hint">' +
       '<p id="alias-hint" role="status">Använd ett smeknamn utan efternamn.</p>' +
@@ -61,14 +57,12 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
       button.disabled = true;
       try {
         await scores.join(alias);
-      } catch (error) {
+      } catch {
         button.disabled = false;
-        hint.textContent = error.message === 'alias' ? 'Namnet är upptaget. Välj ett annat.'
-          : 'Det gick inte att spara namnet. Försök igen.';
+        hint.textContent = 'Det gick inte att spara namnet. Försök igen.';
         return;
       }
       if (!form.isConnected || !modal.open) return;
-      if (scores.issue === 'alias') return chooseAlias(done, back);
       closeDialog();
       if (done) done(true);
       else back();
@@ -77,8 +71,8 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
   }
 
   function account(back) {
-    dialog('Mina rekord',
-      '<p>Du tävlar som <strong></strong>. Dina bästa poäng syns på de öppna topplistorna.</p>' +
+    dialog('Mina resultat',
+      '<p>Du tävlar som <strong></strong>. Du kan dela hur många tävlingar du vill med samma smeknamn.</p>' +
       '<button class="plain" id="change-alias">' + svg('pencil') + ' Byt smeknamn</button>' +
       '<button id="erase">Ta bort mina delade resultat</button>' +
       '<button class="action purple" id="back-to-lists">Till topplistorna</button>', back);
@@ -105,7 +99,7 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
     };
   }
 
-  function row({ place, alias, score, mine }) {
+  function row({ place, alias, score, mine }, current) {
     const item = document.createElement('li');
     if (mine) item.className = 'my-place';
     const rank = document.createElement('span');
@@ -120,14 +114,14 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
     item.append(rank, name);
     if (mine) {
       const me = document.createElement('small');
-      me.textContent = 'Du';
+      me.textContent = current ? 'Du · senast' : 'Du';
       item.append(me);
     }
     item.append(value);
     return item;
   }
 
-  function open(level = levels.indexOf(player.competitionLevel), back = null, event = overall) {
+  function open(level = levels.indexOf(player.competitionLevel), back = null, event = overall, attempt) {
     ding();
     const tabs = [overall, 0, 1, 2, 3].map((i) => {
       const art = i === overall ? svg('cup') : '<span aria-hidden="true" class="event-art" data-art="' + i + '"></span>';
@@ -142,13 +136,13 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
       '<div id="list-info" role="status"></div>' +
       (scores.online ? '' : '<a class="online-link" href="' + site + '" target="_blank" rel="noopener noreferrer">Öppna lagets topplistor i webbspelet ' + svg('arrow') + '</a>') +
       '<div class="primary-row">' +
-      (scores.alias && !back ? '<button class="plain" id="list-account">Mina rekord</button>' : '') +
+      (scores.alias && !back ? '<button class="plain" id="list-account">Mina resultat</button>' : '') +
       '<button class="action purple" id="list-play">' + (back ? 'Till resultatet' : svg('play') + 'Tävla') + '</button></div>',
       back, 'rankings');
     const body = $('.list-body');
     const info = $('#list-info');
     const refresh = $('#refresh-lists');
-    const refreshView = () => open(level, back, event);
+    const refreshView = () => open(level, back, event, attempt);
     const tabsFor = (attr) => modal.querySelectorAll('[' + attr + ']');
     const select = (attr, value) => tabsFor(attr).forEach((el) => el.setAttribute('aria-pressed', Number(el.getAttribute(attr)) === value));
     let boards, error, request = 0;
@@ -156,9 +150,8 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
       select('data-list', event);
       select('data-list-level', level);
       const max = event === overall ? '1 200' : '300';
-      $('.list-caption').textContent = (scores.online
-        ? event === overall ? 'En hel tävling' : 'Bästa poäng i en tävling'
-        : 'Bara på den här enheten') + ' · max ' + max + ' p';
+      $('.list-caption').textContent = (scores.online ? 'En rad per tävling' : 'Bara på den här enheten') +
+        ' · max ' + max + ' p';
       body.replaceChildren();
       info.replaceChildren();
       if (error) {
@@ -174,9 +167,10 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
         const list = document.createElement('ol');
         list.setAttribute('aria-label', labels[event] + ', ' + levels[level]);
         list.tabIndex = 0;
-        list.append(...boards[event].map(row));
+        const index = boards[event].findIndex((r) => attempt && r.mine && r.attempt === attempt);
+        list.append(...boards[event].map((r, i) => row(r, i === index)));
         body.append(list);
-        const me = list.querySelector('.my-place');
+        const me = list.children[index] ?? list.querySelector('.my-place');
         if (me && me.offsetTop + me.offsetHeight > list.clientHeight) {
           const find = document.createElement('button');
           find.textContent = 'Visa min plats · ' + me.querySelector('.rank-number').textContent;
@@ -184,10 +178,7 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
           info.append(find);
         }
       }
-      if (scores.issue === 'alias') {
-        info.innerHTML = '<button>Namnet är upptaget. Välj ett nytt smeknamn</button>';
-        info.firstChild.onclick = () => chooseAlias(null, refreshView);
-      } else if (scores.pending) {
+      if (scores.pending) {
         info.textContent = scores.issue === 'slow' ? 'Många försök. Uppdatera om en minut.' : 'Resultat väntar på att skickas.';
       } else if (!scores.stored) info.textContent = 'Webbläsaren kan inte spara din profil.';
     }
@@ -220,18 +211,19 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
   function start(competition, play) {
     const decide = (share) => { competition.share = share; play(); };
     if (!scores.online) return decide(false);
-    if (!scores.alias || scores.issue === 'alias') return chooseAlias(decide);
+    if (!scores.alias) return chooseAlias(decide);
     decide($('#share-results').checked);
   }
 
   function finish(competition, level, onReturn) {
     const button = $('#result-lists');
     const status = button.querySelector('small');
-    button.onclick = () => open(level, onReturn);
     if (!competition.upload) {
-      const card = { level, scores: [...competition.scores], athlete: 'custom' };
-      competition.upload = scores.record(card, competition.share);
+      competition.card = newCard(level, competition.scores);
+      competition.upload = scores.record(competition.card, competition.share);
     }
+    const { attempt } = competition.card;
+    button.onclick = () => open(level, onReturn, overall, attempt);
     if (!competition.share) {
       status.textContent = 'Bara här';
       return;
@@ -239,11 +231,8 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
     status.textContent = 'Sparar…';
     competition.upload.then((result) => {
       if (!button.isConnected) return;
-      const me = result?.boards[overall].find((r) => r.mine);
-      if (scores.issue === 'alias') {
-        status.textContent = 'Välj nytt namn';
-        button.onclick = () => chooseAlias(null, () => open(level, onReturn));
-      } else if (scores.pending) status.textContent = 'Väntar på nätet';
+      const me = result?.boards[overall].find((r) => r.mine && r.attempt === attempt);
+      if (scores.pending) status.textContent = 'Väntar på nätet';
       else status.textContent = me ? 'Plats ' + me.place + ' totalt' : 'Se placering';
     });
   }

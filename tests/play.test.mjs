@@ -1318,7 +1318,7 @@ test('Svår tävling mäter rätt val per gren, pausar klockan och delar summan 
   const p = await connectedGame(t, server, 'Blixten', 390, 844);
   const sent = [];
   p.on('request', (r) => { if (r.method() === 'POST') sent.push(r.postDataJSON()); });
-  await competeOnline(p, 'Blixten', 2);
+  await beginCompetition(p, 'Blixten', 2);
   await skip(p, 50); // The first animation frame sets the origin of the timer.
   const times = [[500, 1000, 1500, 100, 1900], [1000, 1500], [], Array(9).fill(200)];
   const speed = [37, 30, 0, 60];
@@ -1365,7 +1365,8 @@ test('Svår tävling mäter rätt val per gren, pausar klockan och delar summan 
   assert.match(await p.textContent('.score-split'), /Trampolin.*Snabbhet 60 p/);
   await checkFinalLayout(p);
   assert.deepEqual((await saved(p)).competitionBest, [0, 0, scores.reduce((a, b) => a + b)]);
-  assert.deepEqual(sent, [{ athlete: 'custom', alias: 'Blixten', level: 2, scores }]);
+  assert.match(sent[0].attempt, /^[a-f0-9]{32}$/);
+  assert.deepEqual(sent, [{ athlete: 'custom', alias: 'Blixten', level: 2, scores, attempt: sent[0].attempt }]);
 });
 
 test('fel val eller två sekunder utan svar nollar bara grenen, även i luften', async (t) => {
@@ -1787,7 +1788,7 @@ async function connectedGame(t, server, name, width = 390, height = 844) {
   return p;
 }
 
-async function competeOnline(p, alias, level = 0) {
+async function beginCompetition(p, alias, level = 0) {
   await p.tap('[data-event="5"]');
   await p.tap('#skip-parade');
   await p.tap('[data-level="' + level + '"]');
@@ -1834,15 +1835,16 @@ test('öppna topplistor mellan två enheter, bara en hel tävling delas, aldrig 
   for (const name of ['Hoppa!', 'Helskruv', 'Landa!']) await timeAction(a, name, true);
   await phase(a, 'result');
   await a.tap('#menu-link');
-  await competeOnline(a, 'Månen', 1);
+  await beginCompetition(a, 'Månen', 1);
   await guidedEvent(a, 0);
   await phase(a, 'result');
   await a.tap('#menu-link');
   assert.deepEqual(sent, []);
-  await competeOnline(a, null, 1);
+  await beginCompetition(a, null, 1);
   const values = await completeCard(a, [true, true, true, true]);
   await a.waitForSelector('#result-lists small:text("Plats 1 totalt")');
-  assert.deepEqual(sent, [{ athlete: 'custom', alias: 'Månen', level: 1, scores: values }]);
+  assert.match(sent[0].attempt, /^[a-f0-9]{32}$/);
+  assert.deepEqual(sent, [{ athlete: 'custom', alias: 'Månen', level: 1, scores: values, attempt: sent[0].attempt }]);
   assert.ok(values.every((n) => n > 0 && n <= 300));
   await a.tap('#replay');
   await a.tap('#back-result');
@@ -1892,7 +1894,71 @@ test('öppna topplistor mellan två enheter, bara en hel tävling delas, aldrig 
   await a.waitForSelector('.no-results');
 });
 
-test('frivillig delning, namnkonflikt och hantering av egna rekord i samma webbläsare', async (t) => {
+test('Tävla igen ger en ny rad och visar den senaste placeringen även när den är sämre', async (t) => {
+  const worker = localWorker();
+  const server = (await worker.ready).origin;
+  t.after(() => worker.dispose());
+  const p = await connectedGame(t, server, 'Lova');
+  await beginCompetition(p, 'Lova');
+  const scores = await completeCard(p);
+  await p.waitForSelector('#result-lists small:text("Plats 1 totalt")');
+  await p.tap('#again');
+  await p.tap('#skip-parade');
+  assert.equal(await p.textContent('.sharing-name bdi'), 'Lova');
+  assert.ok(await p.isChecked('#share-results'));
+  await p.tap('#start');
+  await completeCard(p, [false, false, false, false]);
+  await p.waitForSelector('#result-lists small:text("Plats 2 totalt")');
+  await p.tap('#replay');
+  await p.tap('#back-result');
+  await p.tap('#result-lists');
+  await p.waitForSelector('.my-place');
+  for (const event of [4, 0, 1, 2, 3]) {
+    await p.tap('[data-list="' + event + '"]');
+    assert.deepEqual(await p.locator('.my-place bdi').allTextContents(), ['Lova', 'Lova']);
+    const higher = event === 0 || event === 4;
+    assert.deepEqual(await p.locator('.my-place .rank-number').allTextContents(), ['1', higher ? '2' : '1']);
+    assert.deepEqual(await p.locator('.my-place small').allTextContents(), higher ? ['Du', 'Du · senast'] : ['Du · senast', 'Du']);
+  }
+  await p.tap('#list-play');
+  await p.waitForSelector('#result-lists small:text("Plats 2 totalt")');
+  assert.equal((await saved(p)).competitionBest[0], scores[0]);
+  await p.reload();
+  await p.tap('#rankings');
+  await p.waitForSelector('.my-place');
+  assert.deepEqual(await p.locator('.my-place b').allTextContents(), [scores[0] + ' p', '0 p']);
+});
+
+test('den lokala topplistan hittar senaste tävlingen även nedanför synliga rader', async (t) => {
+  const p = await openGame(t, 375, 667, true, () => {
+    if (localStorage.getItem('gympastjarnan-1')) return;
+    localStorage.setItem('gympastjarnan-1', JSON.stringify({ id: 3, avatar: { name: 'Stjärnan' } }));
+    const local = Array.from({ length: 10 }, (_, n) => ({
+      level: 0, athlete: 'custom', scores: [300 - n, 300, 300, 300],
+    }));
+    localStorage.setItem('gympastjarnan-topplistor-1', JSON.stringify({ local }));
+  });
+  await beginCompetition(p, null);
+  await completeCard(p);
+  await p.tap('#result-lists');
+  await p.waitForSelector('#list-info button');
+  assert.equal(await p.locator('.my-place').count(), 11);
+  assert.equal(await p.textContent('#list-info button'), 'Visa min plats · 11');
+  await p.tap('#list-info button');
+  const latest = p.locator('.my-place').filter({ hasText: 'Du · senast' });
+  assert.equal(await latest.locator('.rank-number').textContent(), '11');
+  assert.ok(await latest.evaluate((el) => {
+    const bounds = el.parentElement.getBoundingClientRect();
+    const row = el.getBoundingClientRect();
+    return row.top >= bounds.top - 1 && row.bottom <= bounds.bottom + 1;
+  }));
+  await p.reload();
+  await p.tap('#rankings');
+  await p.waitForSelector('.my-place');
+  assert.equal(await p.locator('.my-place').count(), 11);
+});
+
+test('frivillig delning och egna resultat när två spelare använder samma smeknamn', async (t) => {
   const worker = localWorker();
   const server = (await worker.ready).origin;
   t.after(() => worker.dispose());
@@ -1907,29 +1973,23 @@ test('frivillig delning, namnkonflikt och hantering av egna rekord i samma webbl
   await completeCard(p);
   assert.deepEqual((await (await fetch(server + '/v1/results?level=0')).json()).boards[4], []);
   await p.tap('#menu-link');
-  await competeOnline(p, 'Kometen');
+  await beginCompetition(p, 'Kometen');
   await completeCard(p);
   await p.waitForSelector('#result-lists small:text("Plats 1 totalt")');
   await p.tap('#menu-link');
   const b = await connectedGame(t, server, 'Kometen', 844, 390);
-  await competeOnline(b, 'Kometen');
+  await beginCompetition(b, 'Kometen');
   await completeCard(b);
-  await b.waitForSelector('#result-lists small:text("Välj nytt namn")');
+  await b.waitForSelector('#result-lists small:text("Plats 1 totalt")');
   await b.tap('#result-lists');
-  assert.match(await b.textContent('#modal-heading'), /upptaget/);
-  await b.fill('#alias', 'Stardust');
-  await b.tap('#share-score');
   await b.waitForSelector('.my-place');
-  assert.equal(await b.textContent('.my-place bdi'), 'Stardust');
-  assert.equal(await b.locator('.list-body li').count(), 2);
+  assert.deepEqual(await b.locator('.list-body bdi').allTextContents(), ['Kometen', 'Kometen']);
+  assert.equal(await b.locator('.my-place').count(), 1);
   await b.tap('#list-play');
   await b.tap('#menu-link');
   await p.tap('#rankings');
   await p.tap('#list-account');
   await p.tap('#change-alias');
-  await p.fill('#alias', 'STARDUST');
-  await p.tap('#share-score');
-  await p.waitForSelector('#alias-hint:text("upptaget")');
   await p.fill('#alias', 'Kometen2');
   await p.tap('#share-score');
   await p.waitForSelector('.my-place bdi:text("Kometen2")');
@@ -1941,12 +2001,13 @@ test('frivillig delning, namnkonflikt och hantering av egna rekord i samma webbl
   await p.reload();
   await p.tap('#rankings');
   await p.waitForSelector('.my-place bdi:text("Kometen2")');
-  await p.getByRole('button', { name: 'Mina rekord' }).tap();
+  await p.getByRole('button', { name: 'Mina resultat' }).tap();
   assert.equal(await p.locator('.ranking-settings input, .ranking-settings details').count(), 0);
   await p.tap('#erase');
   await p.tap('#confirm-erase');
   await p.waitForSelector('.list-body li');
-  assert.deepEqual(await p.locator('.list-body bdi').allTextContents(), ['Stardust']);
+  assert.deepEqual(await p.locator('.list-body bdi').allTextContents(), ['Kometen']);
+  assert.equal(await p.locator('.my-place').count(), 0);
   assert.deepEqual(await p.locator('.rankings .primary-row button').allTextContents(), ['Tävla']);
 });
 
@@ -1955,7 +2016,7 @@ test('nätavbrott vid målgång köar rätt tävling och skickar den efter omlad
   const server = (await worker.ready).origin;
   t.after(() => worker.dispose());
   const p = await connectedGame(t, server, 'Venus');
-  await competeOnline(p, 'Venus', 2);
+  await beginCompetition(p, 'Venus', 2);
   await p.route('**/v1/results*', (route) => route.abort());
   const values = await completeCard(p, [false, true, false, false]);
   await p.waitForSelector('#result-lists small:text("Väntar på nätet")');

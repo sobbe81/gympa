@@ -59,11 +59,13 @@ Du tjänar stjärnor och medaljer som vanligt. Dina egna planerade varv och uppl
 
 1. Första gången du startar Matta i tävlingen väljer du ett smeknamn för topplistorna. **Alla med länken kan se namnet och poängen.** Använd ett smeknamn utan efternamn. Ingen lagkod behövs.
 2. Tryck på **Tävla och dela poäng**. Vid senare tävlingar kan du avmarkera **Dela poäng** före start. Du kan också välja **Tävla utan att dela** redan första gången.
-3. Genomför alla fyra grenarna. Välj **Topplistor** på slutskärmen för att se din placering. Din rad är blå och märkt **Du**. Uppdatera med de runda pilarna för att se lagkamraternas senaste resultat.
+3. Genomför alla fyra grenarna. Välj **Topplistor** på slutskärmen för att se din placering. Dina rader är blå och märkta **Du**. Den tävling du just spelat är märkt **Du · senast**. Uppdatera med de runda pilarna för att se lagkamraternas senaste resultat.
 
-Ditt bästa resultat i varje gren kan komma från olika tävlingar. **Totalt** visar din bästa summa från en och samma tävling. Lika poäng ger delad placering. De tre första platserna markeras med guld, silver och brons. Träningsvarv, avbrutna tävlingar, repriser och tidigare lokala rekord räknas aldrig in.
+**Du kan tävla hur många gånger du vill med samma smeknamn.** Tryck på **Tävla igen** och låt **Dela poäng** vara ikryssat. Varje hel tävling du delar får en egen rad i varje gren och under **Totalt**, även när du får lika många eller färre poäng än förra gången. På den här enheten sparas ditt personliga rekord som vanligt under **Mina medaljer**.
 
-Under **Topplistor → Mina rekord** kan du byta tävlingsnamn och ta bort dina delade resultat. Använd samma webbläsare på samma enhet för att hantera dem. Om du rensar webbläsarens lagring förlorar du kopplingen till resultaten, men de finns kvar på topplistorna.
+**Totalt** visar summan från en och samma tävling. Lika poäng ger delad placering. De tre första platserna markeras med guld, silver och brons. Du ser de 100 bästa resultaten och alla dina egna placeringar på den valda nivån. Träningsvarv, avbrutna tävlingar, repriser och tidigare lokala rekord räknas aldrig in.
+
+Flera spelare kan använda samma smeknamn. Under **Topplistor → Mina resultat** kan du byta namn på alla dina delade resultat eller ta bort dem. Det påverkar bara resultat som du delat i samma webbläsare på samma enhet. Om du rensar webbläsarens lagring förlorar du kopplingen till resultaten, men de finns kvar på topplistorna.
 
 Om uppkopplingen försvinner försöker spelet skicka avslutade, delade tävlingar igen när nätet kommer tillbaka eller när du öppnar spelet på nytt. Detta kräver att webbläsaren tillåter lokal lagring för att resultaten ska finnas kvar efter en omladdning.
 
@@ -128,7 +130,7 @@ Husknappen går till huvudmenyn. Pausa med pausknappen, **P** eller **Esc**. Hö
 - Reprisen återger det senaste försöket i fem kameravinklar. Växla mellan normal hastighet, halv fart och kvartsfart. Mellanslag pausar eller fortsätter, **K** byter kamera, ← och → stegar och **Esc** går tillbaka till resultatet.
 - Ett lyckat varv ger tre stjärnor, en medalj i grenen och upp till 300 poäng. Ju närmare mitten du träffar, desto fler poäng får du. I handstående får du fler poäng om du håller balansen nära mitten.
 - Det finns tolv stjärnor att samla. Redan vid nio låser du upp **Min show**, där du kan sätta ihop sex rörelser till musik. Har du redan låst upp den finns den kvar.
-- Gymnasterna på samma enhet delar stjärnor och lokala rekord. Utseende, planer och träningsresultat stannar i webbläsaren. När du delar en tävling i webbspelet skickas tävlingsnamn, nivå och fyra poäng till topplistorna. Spelarnyckeln används för att känna igen dig. Från den fristående filen och via **Starta Gympa.command** sparas alla resultat lokalt.
+- Gymnasterna på samma enhet delar stjärnor och lokala rekord. Utseende, planer och träningsresultat stannar i webbläsaren. När du delar en tävling i webbspelet skickas tävlingsnamn, nivå, fyra poäng och ett slumpat id för tävlingen till topplistorna. Spelarnyckeln används för att känna igen dig. Från den fristående filen och via **Starta Gympa.command** sparas varje tävling på den lokala topplistan.
 
 ## Om spelet
 
@@ -151,7 +153,9 @@ Källkoden i repot är offentlig. Granska fillistan före commit. De genererade 
 
 ### Driva topplistorna
 
-[Poängtjänsten](worker/leaderboard.mjs) körs separat på Cloudflare Workers. Ett Durable Object med SQLite sparar smeknamn, ett hashvärde av spelarnyckeln och de bästa poängen per nivå. Servern räknar själv ut totalen och uppdaterar alla fem listor tillsammans. Spelet räknar ut grenpoängen i webbläsaren. Tjänsten kontrollerar format och poänggränser men verifierar inte varje knapptryckning.
+[Poängtjänsten](worker/leaderboard.mjs) körs separat på Cloudflare Workers. Ett Durable Object med SQLite sparar smeknamn, ett hashvärde av spelarnyckeln och resultaten från varje delad tävling. Servern räknar själv ut totalen och uppdaterar alla fem listor tillsammans. Spelet återanvänder tävlingens id vid nätavbrott så att samma tävling bara räknas en gång. Spelet räknar ut grenpoängen i webbläsaren. Tjänsten kontrollerar format och poänggränser men verifierar inte varje knapptryckning.
+
+Vid övergången från personrekord till en rad per tävling publicerar du poängtjänsten först och därefter spelet. Vid första anropet flyttas gamla grenrekord och den sparade totalpoängen över automatiskt. Resultat som aldrig sparades i den gamla versionen går inte att återskapa.
 
 - Kör `npm run dev:lists` för att testa webbspelet och tjänsten tillsammans lokalt. Öppna adressen som Wrangler skriver ut på datorn. Testresultat sparas separat under `.wrangler/`.
 - Vid ändringar av tjänsten använder du `npx wrangler login` vid behov och sedan `npm run deploy:lists`. Vanliga ändringar i spelet publiceras som tidigare med GitHub Pages.

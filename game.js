@@ -371,7 +371,7 @@ function showRules() {
       '</div>' +
       '<p><strong>Tävling</strong> börjar med ' + Gymnast.paradeDuration + ' sekunders defilering. Samla upp till 1 200 poäng i de fyra grenarna. Du får ett försök per gren och går vidare även om du ramlar.</p>' +
       '<p>På <strong>Medel</strong> och <strong>Svår</strong> väljer du rätt rörelser och skruvar i Matta, Hopp och Trampolin. Fel val ger 0 poäng i grenen. På Svår har du 2 sekunder per val. Svara rätt inom en halv sekund för att få alla 60 snabbhetspoäng!</p>' +
-      '<p><strong>Topplistor</strong> räknar bara hela tävlingar med en egen gymnast. Du kan slå rekord i varje gren och totalt på varje svårighetsgrad. Lika poäng ger delad plats.</p>' +
+      '<p><strong>Topplistor</strong> räknar bara hela tävlingar med en egen gymnast. Varje tävling får en egen rad, så du kan vara med flera gånger med samma smeknamn. Lika poäng ger delad plats.</p>' +
       '<p><strong>Fristående</strong> är en uppvisning till musik utan poäng. Se hela programmet eller öva på en del i taget.</p>' +
       '<p>I Banor väljer du rätt rörelser innan tiden går ut. Klara ett varv för att låsa upp nästa!</p>' +
       '<p>Tryck på knappen eller mellanslag i det gröna fältet. Missar du ramlar du.</p>' +

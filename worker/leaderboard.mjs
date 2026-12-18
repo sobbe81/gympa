@@ -1,73 +1,78 @@
 import { DurableObject } from 'cloudflare:workers';
 import { points, validAlias, validCard, validKey } from '../src/scorecard.mjs';
 
-// One object keeps name claims and all five records atomic, including when
-// two devices finish a competition for the same gymnast at the same time.
+// The player key owns the results. Different players can use the same name.
 export class Rankings extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    this.sql.exec(`
-      CREATE TABLE IF NOT EXISTS players (
-        id TEXT PRIMARY KEY, alias TEXT NOT NULL, folded TEXT NOT NULL UNIQUE
-      );
-      CREATE TABLE IF NOT EXISTS records (
-        player TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-        level INTEGER NOT NULL, event INTEGER NOT NULL, score INTEGER NOT NULL,
-        PRIMARY KEY (level, event, player)
-      );
-      CREATE INDEX IF NOT EXISTS by_player ON records (player);
-    `);
+    ctx.storage.transactionSync(() => {
+      this.sql.exec(`
+        CREATE TABLE IF NOT EXISTS profiles (
+          id TEXT PRIMARY KEY, alias TEXT NOT NULL, folded TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS results (
+          player TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+          attempt TEXT NOT NULL, level INTEGER NOT NULL, event INTEGER NOT NULL, score INTEGER NOT NULL,
+          PRIMARY KEY (player, attempt, event)
+        );
+        CREATE INDEX IF NOT EXISTS by_level ON results (level, event, score DESC);
+      `);
+      // Old event records may come from different competitions. Copy each
+      // original value, including the separately recorded total, exactly once.
+      if (this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'records'").toArray().length) {
+        this.sql.exec(`
+          INSERT INTO profiles SELECT id, alias, folded FROM players;
+          INSERT INTO results SELECT player, 'legacy-' || level, level, event, score FROM records;
+          DROP TABLE records;
+          DROP TABLE players;
+        `);
+      }
+    });
   }
 
   list(level, id) {
-    const alias = id ? this.sql.exec('SELECT alias FROM players WHERE id = ?', id).toArray()[0]?.alias : null;
+    const alias = id ? this.sql.exec('SELECT alias FROM profiles WHERE id = ?', id).toArray()[0]?.alias : null;
     const boards = [[], [], [], [], []];
-    // RANK gives ties the same medal (1, 1, 3). The current player always
-    // sees their own place, even outside the first hundred rows.
+    // RANK gives ties the same medal (1, 1, 3). Include all of the current
+    // player's attempts even outside the first hundred rows.
     const rows = this.sql.exec(`
       SELECT * FROM (
-        SELECT event, alias, score, player = ? AS mine,
+        SELECT event, alias, score, attempt, player = ? AS mine,
           RANK() OVER (PARTITION BY event ORDER BY score DESC) AS place,
-          ROW_NUMBER() OVER (PARTITION BY event ORDER BY score DESC, folded) AS row
-        FROM records JOIN players ON players.id = player WHERE level = ?
+          ROW_NUMBER() OVER (PARTITION BY event ORDER BY score DESC, folded, results.rowid DESC) AS row
+        FROM results JOIN profiles ON profiles.id = player WHERE level = ?
       ) WHERE row <= 100 OR mine ORDER BY event, row
     `, id, level);
-    for (const { event, alias, score, place, mine } of rows) {
-      boards[event].push({ alias, score, place, mine: !!mine });
+    for (const { event, alias, score, place, mine, attempt } of rows) {
+      boards[event].push({ alias, score, place, mine: !!mine, ...(mine && { attempt }) });
     }
     return { alias: alias ?? null, boards };
   }
 
-  submit(id, { alias, level, scores }) {
+  // Older clients have no attempt ID. Treat each of their posts as a new finish.
+  submit(id, { alias, level, scores, attempt = crypto.randomUUID() }) {
     return this.ctx.storage.transactionSync(() => {
       // Only a deliberate rename may change the alias. A delayed result
       // from another device must not bring an old nickname back.
-      if (!this.sql.exec('SELECT 1 FROM players WHERE id = ?', id).toArray().length) {
-        const inserted = this.sql.exec('INSERT OR IGNORE INTO players VALUES (?, ?, ?)', id, alias, alias.toLowerCase());
-        if (!inserted.rowsWritten) return null;
-      }
+      this.sql.exec('INSERT INTO profiles VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING', id, alias, alias.toLowerCase());
+      // A retry after a lost response must never add a second set of rows.
       points(scores).forEach((score, event) => {
         this.sql.exec(`
-          INSERT INTO records VALUES (?, ?, ?, ?)
-          ON CONFLICT(level, event, player) DO UPDATE SET score = excluded.score
-          WHERE excluded.score > records.score
-        `, id, level, event, score);
+          INSERT INTO results VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(player, attempt, event) DO NOTHING
+        `, id, attempt, level, event, score);
       });
       return this.list(level, id);
     });
   }
 
   rename(id, alias) {
-    const folded = alias.toLowerCase();
-    const owner = this.sql.exec('SELECT id FROM players WHERE folded = ?', folded).toArray()[0];
-    if (owner && owner.id !== id) return false;
-    this.sql.exec('UPDATE players SET alias = ?, folded = ? WHERE id = ?', alias, folded, id);
-    return true;
+    this.sql.exec('UPDATE profiles SET alias = ?, folded = ? WHERE id = ?', alias, alias.toLowerCase(), id);
   }
 
   remove(id) {
-    this.sql.exec('DELETE FROM players WHERE id = ?', id);
+    this.sql.exec('DELETE FROM profiles WHERE id = ?', id);
   }
 }
 
@@ -139,10 +144,10 @@ export default {
     }
     if (!validAlias(card?.alias)) return error('alias', 400);
     if (request.method === 'PATCH') {
-      return await db.rename(id, card.alias) ? json({ alias: card.alias }) : error('alias-taken', 409);
+      await db.rename(id, card.alias);
+      return json({ alias: card.alias });
     }
     if (!validCard(card)) return error('card', 400);
-    const result = await db.submit(id, card);
-    return result ? json(result) : error('alias-taken', 409);
+    return json(await db.submit(id, card));
   },
 };
