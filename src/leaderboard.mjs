@@ -94,7 +94,6 @@ export function leaderboard(endpoint) {
   return {
     online: !!endpoint,
     get alias() { return profile?.alias; },
-    get key() { return profile?.key; },
     get stored() { return stored; },
     get issue() { return issue; },
     get pending() { return pending.length; },
@@ -108,15 +107,6 @@ export function leaderboard(endpoint) {
       profile = { key: profile?.key ?? newKey(), alias };
       persist();
       if (pending.length) await sync();
-      return true;
-    },
-    async recover(value) {
-      const key = value.trim().replace(/[- ]/g, '').toLowerCase();
-      if (profile || !validKey(key)) return false;
-      const { alias } = await request('GET', key, 0);
-      if (!validAlias(alias)) return false;
-      profile = { key, alias };
-      persist();
       return true;
     },
     async remove() {

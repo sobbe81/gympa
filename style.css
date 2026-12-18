@@ -1708,11 +1708,7 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
 .ranking-settings [aria-invalid=true] + p, .ranking-settings #erase {color:#a32844}
 .ranking-settings .action:disabled {opacity:.7}
 .ranking-settings form .action {margin-top:.24em}
-.ranking-settings details {margin-top:1em;color:var(--grape)}
-.ranking-settings summary {cursor:pointer;font:400 1em var(--display)}
-.ranking-settings details p {font-size:.86em;margin:.6em auto}
-.ranking-settings #own-key {font-size:16px;text-align:center;padding-inline:.35em}
-.ranking-settings #erase {margin-top:.84em; padding:.55em;font-size:.95em}
+.ranking-settings #erase {display:block;margin:.84em auto 0;padding:.55em;font-size:.95em}
 @media(max-width:480px) {
   .list-tabs .chip {font-size:3.12vw}
   .list-tabs {gap:.17em}

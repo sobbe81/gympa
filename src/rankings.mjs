@@ -77,39 +77,12 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
   }
 
   function account(back) {
-    if (!scores.alias) {
-      dialog('Hämta mina rekord',
-        '<p>Har du redan tävlat på en annan enhet? Öppna Topplistor där och välj Mina rekord för att hitta din spelarnyckel.</p>' +
-        '<form id="recover"><label for="player-key">Privat spelarnyckel</label>' +
-        '<input id="player-key" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="48">' +
-        '<p role="status"></p><button class="action purple">Hämta rekord</button></form>', back);
-      const form = $('#recover');
-      form.onsubmit = async (e) => {
-        e.preventDefault();
-        const button = form.querySelector('button');
-        const status = form.querySelector('p');
-        button.disabled = true;
-        try {
-          const linked = await scores.recover($('#player-key').value);
-          if (!linked) status.textContent = 'Nyckeln stämmer inte. Kontrollera den och försök igen.';
-          else if (form.isConnected && modal.open) back();
-        } catch { status.textContent = 'Kan inte hämta rekorden just nu. Försök igen.'; }
-        button.disabled = false;
-      };
-      return;
-    }
     dialog('Mina rekord',
       '<p>Du tävlar som <strong></strong>. Dina bästa poäng syns på de öppna topplistorna.</p>' +
       '<button class="plain" id="change-alias">' + svg('pencil') + ' Byt smeknamn</button>' +
-      '<details><summary>Spela på en annan enhet</summary>' +
-      '<p>Håll nyckeln hemlig. Den som har den kan spela som du och ta bort dina resultat.</p>' +
-      '<input aria-label="Din privata spelarnyckel" readonly id="own-key">' +
-      '<p>På den andra enheten väljer du Topplistor och sedan Hämta rekord. Skapa en egen gymnast där för att tävla.</p></details>' +
       '<button id="erase">Ta bort mina delade resultat</button>' +
       '<button class="action purple" id="back-to-lists">Till topplistorna</button>', back);
     $('.ranking-settings strong').textContent = scores.alias;
-    $('#own-key').value = scores.key.match(/.{4}/g).join('-');
-    $('#own-key').onclick = (e) => e.target.select();
     $('#back-to-lists').onclick = dismissDialog;
     $('#change-alias').onclick = () => chooseAlias(null, back);
     $('#erase').onclick = () => {
@@ -169,7 +142,7 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
       '<div id="list-info" role="status"></div>' +
       (scores.online ? '' : '<a class="online-link" href="' + site + '" target="_blank" rel="noopener noreferrer">Öppna lagets topplistor i webbspelet ' + svg('arrow') + '</a>') +
       '<div class="primary-row">' +
-      (scores.online && !back ? '<button class="plain" id="list-account">' + (scores.alias ? 'Mina rekord' : 'Hämta rekord') + '</button>' : '') +
+      (scores.alias && !back ? '<button class="plain" id="list-account">Mina rekord</button>' : '') +
       '<button class="action purple" id="list-play">' + (back ? 'Till resultatet' : svg('play') + 'Tävla') + '</button></div>',
       back, 'rankings');
     const body = $('.list-body');
@@ -216,7 +189,7 @@ export function setupRankings({ player, branches, levels, svg, chip, showDialog,
         info.firstChild.onclick = () => chooseAlias(null, refreshView);
       } else if (scores.pending) {
         info.textContent = scores.issue === 'slow' ? 'Många försök. Uppdatera om en minut.' : 'Resultat väntar på att skickas.';
-      } else if (!scores.stored) info.textContent = 'Webbläsaren kan inte spara din spelarnyckel.';
+      } else if (!scores.stored) info.textContent = 'Webbläsaren kan inte spara din profil.';
     }
     async function load() {
       const current = ++request;

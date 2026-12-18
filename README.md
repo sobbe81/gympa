@@ -51,7 +51,7 @@ Du tjänar stjärnor och medaljer som vanligt. Dina egna planerade varv och uppl
 
 Ditt bästa resultat i varje gren kan komma från olika tävlingar. **Totalt** visar din bästa summa från en och samma tävling. Lika poäng ger delad placering. De tre första platserna markeras med guld, silver och brons. Träningsvarv, avbrutna tävlingar, repriser och tidigare lokala rekord räknas aldrig in.
 
-Under **Topplistor → Mina rekord** kan du byta tävlingsnamn och ta bort alla dina delade resultat. För att spela vidare på en annan enhet öppnar du **Spela på en annan enhet** och kopierar din privata spelarnyckel. Välj **Topplistor → Hämta rekord** på den nya enheten innan du delar en tävling där. Håll nyckeln för dig själv. Den ger tillgång till dina delade resultat. Spara den innan du rensar webbläsaren.
+Under **Topplistor → Mina rekord** kan du byta tävlingsnamn och ta bort dina delade resultat. Använd samma webbläsare på samma enhet för att hantera dem. Om du rensar webbläsarens lagring förlorar du kopplingen till resultaten, men de finns kvar på topplistorna.
 
 Om uppkopplingen försvinner försöker spelet skicka avslutade, delade tävlingar igen när nätet kommer tillbaka eller när du öppnar spelet på nytt. Detta kräver att webbläsaren tillåter lokal lagring för att resultaten ska finnas kvar efter en omladdning.
 

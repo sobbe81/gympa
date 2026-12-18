@@ -1683,7 +1683,7 @@ test('öppna topplistor mellan två enheter, bara en hel tävling delas, aldrig 
   await a.waitForSelector('.no-results');
 });
 
-test('frivillig delning, namnkonflikt, hämtning på ny enhet och borttagning av delat resultat', async (t) => {
+test('frivillig delning, namnkonflikt och hantering av egna rekord i samma webbläsare', async (t) => {
   const worker = localWorker();
   const server = (await worker.ready).origin;
   t.after(() => worker.dispose());
@@ -1724,22 +1724,21 @@ test('frivillig delning, namnkonflikt, hämtning på ny enhet och borttagning av
   await p.fill('#alias', 'Kometen2');
   await p.tap('#share-score');
   await p.waitForSelector('.my-place bdi:text("Kometen2")');
-  await p.tap('#list-account');
-  await p.tap('summary');
-  const privateKey = await p.inputValue('#own-key');
   const c = await openGame(t, 768, 1024, true, undefined, 'reduce', server);
   await c.tap('#rankings');
-  await c.tap('#list-account');
-  await c.fill('#player-key', privateKey);
-  await c.tap('#recover button');
-  await c.waitForSelector('.my-place');
-  assert.equal(await c.textContent('.my-place bdi'), 'Kometen2');
-  await c.tap('#list-account');
-  await c.tap('#erase');
-  await c.tap('#confirm-erase');
-  await c.waitForSelector('.list-body li');
-  assert.deepEqual(await c.locator('.list-body bdi').allTextContents(), ['Stardust']);
+  await c.waitForSelector('.list-body bdi:text("Kometen2")');
+  assert.deepEqual(await c.locator('.rankings .primary-row button').allTextContents(), ['Tävla']);
   assert.equal(await c.locator('.my-place').count(), 0);
+  await p.reload();
+  await p.tap('#rankings');
+  await p.waitForSelector('.my-place bdi:text("Kometen2")');
+  await p.getByRole('button', { name: 'Mina rekord' }).tap();
+  assert.equal(await p.locator('.ranking-settings input, .ranking-settings details').count(), 0);
+  await p.tap('#erase');
+  await p.tap('#confirm-erase');
+  await p.waitForSelector('.list-body li');
+  assert.deepEqual(await p.locator('.list-body bdi').allTextContents(), ['Stardust']);
+  assert.deepEqual(await p.locator('.rankings .primary-row button').allTextContents(), ['Tävla']);
 });
 
 test('nätavbrott vid målgång köar rätt tävling och skickar den efter omladdning', async (t) => {
