@@ -10,7 +10,12 @@ import { tmpdir } from 'node:os';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'tm1-'));
-const compiled = await build({ entryPoints: [join(root, 'scripts/studio.mjs')], write: false, bundle: true });
+const compiled = await build({
+  entryPoints: [join(root, 'scripts/studio.mjs')],
+  loader: { '.bin': 'binary' },
+  write: false,
+  bundle: true,
+});
 const b = await (process.env.ENGINE === 'chromium' ? chromium : webkit).launch();
 try {
   const p = await b.newPage();
@@ -18,7 +23,8 @@ try {
     if (m.type() === 'error') console.warn(m.text());
   });
   await p.addScriptTag({ content: compiled.outputFiles[0].text });
-  for (const name of ['gymnaster', 'portratt', 'grenar-tm1', 'ovningar', 'frisyrer']) {
+  for (const name of ['gymnaster', 'portratt', 'grenar-tm1', 'fristaende', 'ovningar', 'frisyrer']) {
+    if (process.argv[2] && process.argv[2] !== name) continue;
     const uri = await p.evaluate((name) => window.paint(name), name);
     const png = join(dir, name + '.png');
     writeFileSync(png, Buffer.from(uri.split(',')[1], 'base64'));

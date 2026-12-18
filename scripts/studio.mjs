@@ -2,7 +2,9 @@ import { Scene, OrthographicCamera, WebGLRenderer } from 'three';
 import { defaultLook } from '../src/look.mjs';
 import { portraitLights, poses, paintAvatar } from '../src/portrait.mjs';
 import { makeAthlete } from '../src/athlete.mjs';
-import { sample } from '../src/motion.mjs';
+import { danceClip, sample } from '../src/motion.mjs';
+import { balanceTime } from '../src/dance.mjs';
+import routine from '../assets/fristaende.bin';
 import { group, material, bar, mesh, box } from '../src/mesh.mjs';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -51,8 +53,8 @@ for (const s of [-1, 1]) {
 function draw(name, i, width, height) {
   const hero = name === 'gymnaster',
     portrait = name === 'portratt',
-    event = name === 'grenar-tm1';
-  const id = event ? [1, 2, 0, 0][i] : hero || portrait ? i : 0;
+    event = name === 'grenar-tm1' || name === 'fristaende';
+  const id = name === 'fristaende' ? 0 : event ? [1, 2, 0, 0][i] : hero || portrait ? i : 0;
   let p,
     y = 0,
     tilt = 0.071,
@@ -69,6 +71,13 @@ function draw(name, i, width, height) {
     y = 0.498;
     span = 0.746;
     tilt = 0.066;
+  } else if (name === 'fristaende') {
+    const clip = danceClip(routine);
+    p = sample(clip, balanceTime / clip.duration);
+    y = -0.23;
+    span = 2.03;
+    tilt = 0.07;
+    az = -0.18;
   } else if (event) {
     if (i === 0) {
       p = sample({ kind: 'wheel' }, 0.548);
@@ -153,6 +162,7 @@ window.paint = (name) => {
     portratt: [3, 360, 360],
     frisyrer: [6, 200, 200],
     'grenar-tm1': [4, 416, 416],
+    fristaende: [1, 416, 416],
     ovningar: [14, 224, 224],
   }[name];
   const canvas = document.createElement('canvas');

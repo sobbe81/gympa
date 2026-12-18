@@ -373,6 +373,105 @@ test('minnesläge när webbläsaren spärrar lagring', async (t) => {
   await p.reload();
   assert.equal(await p.textContent('#custom span'), 'Skapa egen');
 });
+// Media playback is native. Only the renderer uses the synthetic clock.
+const waitForMusic = (p, after) => p.waitForFunction((start) => {
+  const music = document.querySelector('#dance-audio');
+  return !music.paused && !music.seeking && music.currentTime > start;
+}, after, { polling: 25 });
+
+test('fristående använder filmens ljudklocka, spelar till slut och lämnar stjärnorna ifred', async (t) => {
+  const p = await openGame(t, 1024, 768, true);
+  const audio = p.locator('#dance-audio');
+  await p.tap('[data-event="4"]');
+  assert.equal(await current(p), 'ready');
+  assert.equal(await p.textContent('.branch span'), 'Fristående');
+  assert.equal(await p.textContent('#dancer'), 'Mira');
+  assert.ok(await audio.evaluate((a) => a.paused));
+  await p.tap('#start');
+  await waitForMusic(p, 0.1);
+  assert.ok(await audio.evaluate((a) => a.duration > 131 && a.duration < 131.3 && !a.muted));
+  await p.tap('#speed');
+  assert.equal(await p.textContent('#speed'), '0,75×');
+  assert.equal(await audio.evaluate((a) => a.playbackRate), 0.75);
+  await p.tap('#sound');
+  assert.ok(await audio.evaluate((a) => a.muted && !a.paused));
+  await audio.evaluate((a) => { a.currentTime = 61; });
+  await waitForMusic(p, 61);
+  const difference = await audio.evaluate((a) => {
+    const time = a.currentTime;
+    window.advance(50);
+    return Math.abs(time - Number(document.querySelector('#scrub').value));
+  });
+  assert.ok(difference < 0.05);
+  assert.equal(await p.textContent('#instruction'), 'Grodstående');
+  await p.tap('#sound');
+  assert.ok(await audio.evaluate((a) => !a.muted && !a.paused));
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.ok(await audio.evaluate((a) => a.paused));
+  await p.keyboard.press('k');
+  assert.equal(await p.textContent('#angle span'), 'Som i filmen');
+  await p.locator('#scrub').evaluate((input) => {
+    input.value = 130.9;
+    input.dispatchEvent(new Event('input'));
+  });
+  assert.equal(await p.textContent('#instruction'), 'Slutpose');
+  await p.keyboard.press('p');
+  await p.waitForFunction(() => document.querySelector('#dance-audio').ended, null, { polling: 25 });
+  await skip(p, 50);
+  assert.equal(await p.textContent('#timestamp'), '2:11 / 2:11');
+  assert.equal(await p.getAttribute('#video', 'data-playing'), 'false');
+  await p.tap('#video');
+  await waitForMusic(p, 0.05);
+  assert.ok(await audio.evaluate((a) => a.currentTime < 2));
+  await p.tap('#home');
+  assert.ok(await audio.evaluate((a) => a.paused));
+  assert.equal(await p.textContent('#score'), '0');
+  assert.equal(await p.textContent('.denominator'), '/ 12');
+});
+
+test('öva på en del med egen gymnast, repetera, stega och byt till hela programmet', async (t) => {
+  const p = await openGame(t, 390, 844, true, () => {
+    localStorage.setItem('gympastjarnan-1', JSON.stringify({ id: 3, avatar: { name: 'Ebba' } }));
+  });
+  await p.keyboard.press('5');
+  assert.equal(await p.textContent('#dancer'), 'Ebba');
+  await p.tap('#parts');
+  await p.tap('[data-part="7"]');
+  await waitForMusic(p, 55.3);
+  await skip(p, 50);
+  assert.equal(await p.textContent('#instruction'), 'Grodstående');
+  assert.equal(await p.getAttribute('#scrub', 'min'), '55.3');
+  assert.equal(await p.getAttribute('#scrub', 'max'), '63.5');
+  await p.locator('#dance-audio').evaluate((a) => { a.currentTime = 63.55; });
+  await waitForMusic(p, 63.5);
+  await skip(p, 50);
+  assert.equal(Number(await p.inputValue('#scrub')), 55.3);
+  await waitForMusic(p, 55.3);
+  assert.ok(await p.locator('#dance-audio').evaluate((a) => a.currentTime < 57));
+  await p.tap('#video');
+  await p.tap('#restart-video');
+  await p.keyboard.press('ArrowRight');
+  assert.ok(Math.abs(Number(await p.inputValue('#scrub')) - 55.3 - 1 / 30) < 0.002);
+  await p.keyboard.press('ArrowLeft');
+  assert.equal(Number(await p.inputValue('#scrub')), 55.3);
+  await p.tap('#speed');
+  await p.tap('#speed');
+  assert.equal(await p.textContent('#speed'), '0,5×');
+  await p.tap('#parts');
+  await p.tap('[data-part="-1"]');
+  assert.equal(await p.getAttribute('#scrub', 'min'), '0');
+  assert.equal(await p.textContent('#speed'), '0,5×');
+  await waitForMusic(p, 0.04);
+  await p.keyboard.press('Escape');
+  assert.equal(await current(p), 'ready');
+  assert.ok(await p.locator('#dance-audio').evaluate((a) => a.paused));
+  await p.keyboard.press('Escape');
+  assert.ok(await p.isVisible('#menu'));
+  await branch(p, 2);
+  assert.equal(await p.textContent('.branch span'), 'Handstående');
+  assert.equal(await p.locator('.branch .stars svg').count(), 3);
+});
+
 test('kontroller ryms i mobil, surfplatta, dator och bredbild', async (t) => {
   const p = await openGame(t, 1024, 768, false, () => {
     const medals = [{ stars: 3, points: 241 }];
@@ -414,6 +513,8 @@ test('kontroller ryms i mobil, surfplatta, dator och bredbild', async (t) => {
   const errors = [];
   for (const stage of [
     'menu',
+    'dance-ready',
+    'dance',
     'setup',
     'timing',
     'shape',
@@ -423,7 +524,16 @@ test('kontroller ryms i mobil, surfplatta, dator och bredbild', async (t) => {
     'longest',
     'route',
   ]) {
-    if (stage === 'setup') await branch(p, 1, 2);
+    if (stage === 'dance-ready') await p.click('[data-event="4"]');
+    if (stage === 'dance') {
+      await p.click('#start');
+      await p.click('#video');
+      await p.click('#angle');
+    }
+    if (stage === 'setup') {
+      await p.click('#home');
+      await branch(p, 1, 2);
+    }
     if (stage === 'timing') {
       await p.click('[data-mode="free"]');
       await p.click('#start');

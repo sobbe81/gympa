@@ -13,11 +13,38 @@ import {
 import { makeAthlete, discardAthlete } from './athlete.mjs';
 import { appearanceKey } from './look.mjs';
 import { makeHall } from './hall.mjs';
-import { sample, distances, smooth, extremities, BED_HEIGHT } from './motion.mjs';
+import { sample, distances, smooth, extremities, danceCentre, BED_HEIGHT } from './motion.mjs';
 
 export const cameras = ['Följ', 'Från sidan', 'Snett framifrån', 'Uppifrån', 'Andra sidan'];
+export const danceCameras = ['Följ', 'Som i filmen', 'Från sidan', 'Uppifrån', 'Andra hållet'];
 const mix = (a, b, u) => a + (b - a) * u;
+function danceLens(clip, t, view) {
+  const { x, z } = danceCentre(clip, t);
+  const time = t * clip.duration;
+  const during = (a, b, c, d) => smooth(time, a, b) * (1 - smooth(time, c, d));
+  const low = during(50.2, 52, 81.9, 83.8) + smooth(time, 120.8, 122.6);
+  const floor = during(65, 66.8, 74.3, 76.4) + smooth(time, 127.9, 129.6);
+  const wheel = during(7.5, 9.2, 10.6, 12.6);
+  const jump = during(17, 18.9, 19.7, 21.3) + during(25.4, 27.1, 28, 29.8)
+    + during(108.5, 109.9, 110.6, 112.2);
+  const sweep = during(66.3, 68.5, 70.1, 71.8);
+  const turn = during(80, 81.8, 82.4, 84.2) + during(125.9, 127.6, 128.4, 129.7);
+  const y = 0.83 - 0.39 * low - 0.1 * floor + 0.14 * jump + 0.32 * sweep - 0.1 * turn;
+  // Open the view along the cartwheel and the hand balance. The fixed
+  // views keep the same compass direction for the entire routine.
+  const follow = 0.08 - 1.06 * during(5.6, 9.2, 10.6, 15.2)
+    + 1.08 * during(54.9, 60.2, 63.6, 67.7) + 0.86 * during(118.8, 122, 124.3, 127.6);
+  const azimuth = [follow, 0, Math.PI / 2, 0, Math.PI][view];
+  const altitude = view === 3 ? 1.22 : 0.16 + 0.18 * low + 0.12 * floor;
+  // Give the arms room before they rise. Otherwise the safety clamp would
+  // move the camera each time the fingertips approach the controls.
+  const height = 1.94 - 0.44 * low - 0.14 * floor + 0.15 * wheel + 0.29 * jump
+    + 0.53 * sweep + 0.22 * turn + (view === 2 || view === 3 ? 0.18 : 0);
+  const span = height * 1.5;
+  return { x, y, z, span, height, azimuth, altitude };
+}
 export function lens(clip, t, branch, p, view = 0) {
+  if (clip.kind === 'dance') return danceLens(clip, t, view);
   const x0 = clip.x || 0,
     y0 = clip.y || 0;
   let x = x0,
@@ -138,13 +165,14 @@ export function lens(clip, t, branch, p, view = 0) {
 export function framing(state, p, aspect) {
   const { clip, t = 0, branch = 0, view = 0 } = state;
   const rig = state.lens ?? lens(clip, t, branch, p, view);
-  const { y, span, azimuth, altitude, lead = 0 } = rig;
+  const { y, z = 0, span, azimuth, altitude, lead = 0 } = rig;
   const x = rig.x - lead * 0.807 * (1 - smooth(aspect, 0.58, 1.12));
   const depth = span / (2 * Math.tan((19 * Math.PI) / 180));
   let extra = Math.max(1, (state.width ?? 3.11) / (span * aspect), state.space ?? 1);
   let shift = state.shift ?? 0;
   if (state.safe) {
     const [top, bottom] = state.safe;
+    if (rig.height) extra = Math.max(extra, rig.height / (span * (bottom - top)));
     const c = Math.cos(azimuth),
       s = Math.sin(azimuth),
       c2 = Math.cos(altitude),
@@ -154,10 +182,10 @@ export function framing(state, p, aspect) {
     const project = (v, r) => {
       const dx = p.root.x + v.x - x,
         dy = p.root.y + v.y - y,
-        dz = p.root.z + v.z;
+        dz = p.root.z + v.z - z;
       const d = s * dx + c * dz,
-        z = c2 * d + s2 * dy;
-      const k = 1 / (span * (1 - z / depth)),
+        distance = c2 * d + s2 * dy;
+      const k = 1 / (span * (1 - distance / depth)),
         a = (s2 * d - c2 * dy) * k;
       lo = Math.min(lo, a - r * k);
       hi = Math.max(hi, a + r * k);
@@ -179,7 +207,7 @@ export function framing(state, p, aspect) {
     extra = Math.max(extra, (hi - lo) / (bottom - top));
     shift = Math.min(0.5 + lo / extra - top, Math.max(shift, 0.5 + hi / extra - bottom));
   }
-  return { x, y, span, azimuth, altitude, extra, shift, depth };
+  return { x, y, z, span, azimuth, altitude, extra, shift, depth };
 }
 
 function lightRig(scene, cast) {
@@ -262,7 +290,7 @@ export function makeView(canvas, emblem, settings = {}) {
     gymnast.set(p, time);
 
     const aspect = w / h;
-    const { x, y, azimuth, altitude, extra, shift, depth } = framing(state, p, aspect);
+    const { x, y, z, azimuth, altitude, extra, shift, depth } = framing(state, p, aspect);
     hall.set(branch, p, azimuth, altitude);
     // In the bird’s-eye replay the lens can rise above the ceiling.
     // Clip the roof, lights and girders while retaining the whole jump.
@@ -277,16 +305,16 @@ export function makeView(canvas, emblem, settings = {}) {
     camera.position.set(
       x + Math.sin(azimuth) * forward,
       y + depth * Math.sin(altitude),
-      Math.cos(azimuth) * forward
+      z + Math.cos(azimuth) * forward
     );
-    camera.lookAt(x, y, 0);
-    light.target.position.set(x, 0.67, 0);
-    light.position.set(x + 3.1, 7.56, 3.8);
+    camera.lookAt(x, y, z);
+    light.target.position.set(x, 0.67, z);
+    light.position.set(x + 3.1, 7.56, z + 3.8);
     // The other two members of TM 1 cheer at the end of the runway.
     partners.forEach((g) => (g.root.visible = false));
     for (let i = 0; i < 2; i++) {
       const mark = teammates[i];
-      mark.visible = branch !== 2 && Math.cos(azimuth) > 0.03 && x > 5.8 && x < 23;
+      mark.visible = branch !== 2 && branch !== 4 && Math.cos(azimuth) > 0.03 && x > 5.8 && x < 23;
       if (!mark.visible) continue;
       const key = (id + i + 1) % 3;
       const friend = partners[key] ?? (partners[key] = makeAthlete(scene, key, true));

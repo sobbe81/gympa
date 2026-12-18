@@ -3,7 +3,6 @@
 @font-face{font-family:Nunito;src:url("assets/fonts/nunito.woff2") format("woff2");font-weight:800;font-display:swap}
 
 :root {
-  --gymnasts: url("assets/gymnaster.webp");
   --faces: url("assets/portratt.webp");
   --ink: #082c68;
   --grape: #0757be;
@@ -97,7 +96,7 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
 }
 .hero-art, .athlete-art, .swoosh, #twinkles { position: absolute; inset: 0; width: 100%; height: 100% }
 .athlete-art {
-  background: var(--gymnasts) left center / 300% 100% no-repeat;
+  background: url("assets/gymnaster.webp") left center / 300% 100% no-repeat;
   filter: drop-shadow(0 6px 6px #5d1e8f20);
 }
 .athlete-art[data-id="1"] { background-position: center }
@@ -198,8 +197,8 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
   width: 40.2%;
   height: min(78cqh, 57cqw);
   display: grid;
-  grid-template-rows: .46fr repeat(4, minmax(0, 1fr));
-  row-gap: min(2.35cqh, 1.86cqw);
+  grid-template-rows: .53fr repeat(5, minmax(0, 1fr));
+  row-gap: min(1.95cqh, 1.56cqw);
 }
 #choose {
   font: 400 min(3.35cqw, 6cqh)/1 var(--display);
@@ -240,6 +239,7 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
 .coral { --hi: #ffab65; --main: #ff794f; --low: #ff5235; --rim: #bc3031; --shade: #ac252c }
 .turquoise { --hi: #4fe6dc; --main: #08c6bd; --low: #009eac; --rim: #007e94; --shade: #056376 }
 .violet { --hi:#c08aff; --main:#9552fc; --low:#7935db; --rim:#5922b8; --shade:#481692 }
+.rose { --hi:#ff8bc3; --main:#ed4891; --low:#d52675; --rim:#a51457; --shade:#911343 }
 .orange { --hi: #ffca60; --main: #ff952a; --low: #f5791e; --rim: #da5417; --shade: #b64517 }
 .event, .action {
   color: #fff;
@@ -260,7 +260,7 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
 }
 .action kbd { -webkit-text-stroke:0 }
 .event {
-  font-size: min(3.46cqw, 5.34cqh);
+  font-size: min(3.33cqw, 4.83cqh);
   justify-content: flex-start;
   text-align: left;
   min-height: 0;
@@ -301,6 +301,9 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
 [data-art="1"] { background-position: 33.333333% center }
 [data-art="2"] { background-position: 66.666667% center }
 [data-art="3"] { background-position: right }
+[data-art="4"] { background: url("assets/fristaende.webp") center / contain no-repeat }
+.event-name .duration { display:flex; align-items:center; gap:.3em; font-size:.58em; line-height:1.24 }
+.duration svg { width:1.18em; height:1.18em; color:#ffe45f; filter:drop-shadow(0 .08em var(--shade)) }
 .event-name { letter-spacing: .01em; display: flex; flex-direction: column; white-space: nowrap; gap: .15em; line-height: .99 }
 .event-name .stars { font-size: .735em }
 .event[data-event="2"] .event-name { font-size: .935em }
@@ -330,7 +333,7 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
   .hero { width: 51cqw; top: 53% }
   .wordmark { top: 7%; width: 49%; left: 2.5% }
   .choices { width: 42.6%; left: 54.5%; height: min(79cqh,65cqw); top:54.3% }
-  .choices .event { font-size: min(3.76cqw,5.47cqh) }
+  .choices .event { font-size: min(3.64cqw,4.91cqh) }
   .home-actions { top: 81% }
   .pick { font-size: max(2.3cqw,16px) }
   .toolbar { top: 5% }
@@ -347,14 +350,14 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
   .choices {
     top: auto;
     bottom: 4.2%;
-    height: 44.65%;
+    height: 46.5%;
     width: min(89cqw, 60cqh);
-    row-gap: 1.44cqh;
+    row-gap: 1.14cqh;
     left: 50%;
     transform: translateX(-50%);
   }
   #choose { font-size: min(7.7cqw, 4.3cqh) }
-  .event { font-size: min(7.85cqw, 3.74cqh); border-radius: calc(2.9 * var(--unit)) }
+  .event { font-size: min(7.8cqw, 3.12cqh); border-radius: calc(2.9 * var(--unit)) }
   .event-art { height: 117%; max-width: 32%; bottom: 3% }
 }
 @media (max-height: 500px) and (orientation: landscape) {
@@ -362,7 +365,7 @@ button svg, .icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: m
   .toolbar { top: 3% }
   .home-actions { top: 85% }
   .pick { height: 10cqh; font-size: 4.65cqh }
-  .choices { height: 79cqh; row-gap: 2.51cqh; top: 54.7% }
+  .choices { height: 79cqh; row-gap: 2.05cqh; top: 54.7% }
   .event { border-width: 2.5px }
 }
 #celebrate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
@@ -691,6 +694,9 @@ dialog::backdrop { background: #06255278; backdrop-filter: blur(5px) }
 }
 @media (max-height: 565px) and (orientation:portrait) {
   .stage { --control:min(7cqh,11.4cqw) }
+  .choices { bottom:2.33%; height:46%; row-gap:1.04cqh }
+  .choices .event { border-width:2px }
+  #choose { font-size:3.85cqh }
   .wordmark { top:9.6%; width:38cqh }
   .hero { top:32%; width:32cqh }
   .home-actions { top:43.1% }
@@ -964,6 +970,7 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
   box-shadow:0 .17em #4075bd,0 .27em .56em #13357244; font-size:min(1.91cqw,3.38cqh) }
 .scrub-row,.video-tools {display:flex;align-items:center;gap:.65em}
 .deck button {display:flex;align-items:center;justify-content:center;gap:.41em;min-height:1.97em; border-radius:.95em; color:#115ac5}
+.deck button:enabled:hover, .part-list button:enabled:hover {translate:none; scale:1; filter:brightness(.94)}
 .deck .scrub-row button {width:2em;height:2em;flex:none}
 .deck .scrub-row svg {width:.91em;height:.91em}
 .deck #video {background:#1468e5;color:white}
@@ -974,6 +981,41 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
 .video-tools .icon {width:1em;height:1em}
 #angle {flex:1}
 #speed {width:4.57em}
+
+/* Fristående */
+.branch .stars:has([href="#music"]) svg {color:#dc317e}
+.choose-part {
+  display:flex; align-items:center; justify-content:center; gap:.5em; border-radius:1em;
+  background:#e1eeff; color:#1554ab; min-height:2.58em; margin-top:.32em;
+}
+.choose-part svg {width:1em; height:1em}
+#dancer {overflow-wrap:anywhere}
+.dance-parts {width:min(94%,690px); font-size:clamp(16px,min(3.9vw,2.4dvh),21px)}
+.dance-parts .dialog-body {padding:1.26em 1.18em 1.42em}
+.dance-parts .action {width:100%; margin:.84em 0; min-height:2.5em}
+.part-list {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.47em}
+.part-list button {
+  display:flex; align-items:center; padding:.53em .69em; text-align:left; gap:.48em;
+  font-size:.9em; line-height:1.1; min-height:2.73em; border-radius:.84em; background:#deedff; color:#104993;
+}
+.part-list span {font:800 .77em/1 var(--font); width:2.7em; flex:none; color:#406ba4}
+.part-list button[aria-pressed=true] {background:#1766d8; color:white}
+.part-list button[aria-pressed=true] span {color:white}
+@media (min-width:730px) and (max-height:730px) {
+  .dance-parts {width:min(94%,820px)}
+  .part-list {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+#arena[data-branch="4"] #timestamp {width:5.85em; white-space:nowrap; font-size:.81em}
+#arena[data-branch="4"] .video-tools button {padding-inline:.52em; white-space:nowrap}
+#arena[data-branch="4"] #parts {background:#ffdeee; color:#9a1654}
+#arena[data-branch="4"] #angle {min-width:0}
+#arena[data-branch="4"] #video {background:#da2675}
+#arena[data-branch="4"] #scrub {accent-color:#db2675}
+@media (max-width:510px) {
+  .dance-parts .dialog-body {padding-inline:.9em}
+  .part-list button {flex-direction:column; align-items:flex-start; gap:.25em; font-size:.94em}
+  #arena[data-branch="4"] .video-tools button {padding-inline:.4em; gap:.25em}
+}
 #back-result {background:#0e53b4;color:white}
 #back-result svg {transform:rotate(180deg);height:.76em;width:.76em}
 

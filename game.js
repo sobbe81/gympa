@@ -14,6 +14,8 @@ const hasChoiceLimit = (m) => !!m.round || (m.level === 2 && m.mode === 'free' &
 const choiceRule = 'Du har ' + choiceSeconds + ' sekunder per val. Hinner du inte välja ramlar du.';
 const secondsText = (seconds) => String(seconds).replace('.', ',');
 const { courses, readRoundScores, roundTarget } = Gymnast.rounds;
+const { clip: danceClip, sections, timeText, soundtrack } = Gymnast.dance;
+const danceAudio = $('#dance-audio');
 const {
   teamFloor,
   teamVault,
@@ -32,6 +34,7 @@ const {
   twistLabels,
   allowedTwists,
 } = Gymnast.program;
+// Only competitive events have levels, medals and stored scores.
 const branches = [
   {
     title: 'Matta',
@@ -143,6 +146,7 @@ function chime(final = false) {
   );
 }
 function updateSound() {
+  danceAudio.muted = !player.sound;
   const button = $('#sound');
   button.innerHTML = svg(player.sound ? 'loud' : 'muted');
   button.title = player.sound ? 'Stäng av ljudet' : 'Slå på ljudet';
@@ -153,9 +157,10 @@ function updateMenu() {
   $('#show').hidden = total() < showGoal;
   $('.denominator').textContent = '/ ' + capacity;
   $('#scores').setAttribute('aria-label', total() + ' av ' + capacity + ' stjärnor. Visa mina medaljer');
-  $$('.event').forEach((el, i) => {
+  branches.forEach((branch, i) => {
+    const el = $('[data-event="' + i + '"]');
     el.querySelector('.stars').innerHTML = stars(best(i));
-    el.setAttribute('aria-label', branches[i].title + ', ' + best(i) + ' av 3 stjärnor');
+    el.setAttribute('aria-label', branch.title + ', ' + best(i) + ' av 3 stjärnor');
   });
   const art = $('.hero-art .athlete-art');
   art.dataset.id = player.id;
@@ -212,7 +217,7 @@ function setupMenu() {
     player.sound = !player.sound;
     if (player.sound) {
       unlock();
-      ding();
+      if (match?.mode !== 'dance') ding();
     } else if (audio?.state === 'running') audio.suspend().catch(() => {});
     save();
     updateSound();
@@ -336,6 +341,7 @@ function showRules() {
     '<div class="rules">' +
       rules.join('') +
       '</div>' +
+      '<p><strong>Fristående</strong> är en uppvisning till musik utan poäng. Se hela programmet eller öva på en del i taget.</p>' +
       '<p>I Banor väljer du rätt rörelser innan tiden går ut. Klara ett varv för att låsa upp nästa!</p>' +
       '<p>Tryck på knappen eller mellanslag i det gröna fältet. Missar du ramlar du och kan försöka igen.</p>' +
       '<p>Tre stjärnor ger en medalj. Vid nio kan du göra en egen show!</p>' +
@@ -457,7 +463,31 @@ function sceneState(m) {
     h = arena.clientHeight;
   const portrait = h >= w;
   const small = h < 480;
-  if (m.phase === 'ready') {
+  if (m.mode === 'dance') {
+    const ready = m.phase === 'ready';
+    const time = ready ? Gymnast.dance.balanceTime : m.replay.time;
+    view.clip = danceClip;
+    view.time = time;
+    view.t = time / danceClip.duration;
+    view.view = ready ? 0 : m.replay.angle;
+    view.width = 2.26;
+    if (ready) {
+      const { x, z } = Gymnast.dance.preview;
+      const span = portrait ? 3.72 : Math.max(2.31, 3.92 * h / w);
+      view.lens = {
+        x: x + (portrait ? 0 : 0.26 * span * w / h),
+        z, y: 0.64, span, azimuth: 0, altitude: 0.13,
+      };
+      view.shift = portrait ? 0.1 : -0.045;
+      if (portrait) view.safe = [0.14, controls.offsetTop / h - 0.04];
+    } else {
+      const bottom = controls.offsetTop / h - 0.025;
+      const top = portrait ? 0.19 : 0.146;
+      view.safe = [top, bottom];
+      view.shift = (1 - top - bottom) / 2;
+      view.space = small ? 1.16 : 1.04;
+    }
+  } else if (m.phase === 'ready') {
     const bed = m.branch === 3;
     const x = bed ? Gymnast.BED_X : m.branch === 2 ? Gymnast.BALANCE_X - 0.83 : 0;
     const y = bed ? Gymnast.BED_HEIGHT : 0;
@@ -573,7 +603,7 @@ function tick(clock) {
   if (match.phase === 'replay' && !match.replay.playing) return;
   const c = match.cue;
   if (c?.options && !c.timer && !c.locked && c.elapsed >= c.seconds) return;
-  if (match.phase === 'ready' && (reduced.matches || engine?.software)) return;
+  if (match.phase === 'ready' && (match.mode === 'dance' || reduced.matches || engine?.software)) return;
   frameId = requestAnimationFrame(tick);
 }
 function runClock() {
@@ -600,6 +630,7 @@ function setView(playing) {
 }
 function goHome() {
   const branch = match?.branch;
+  match?.replay?.music?.pause();
   closeDialog();
   cancelAnimationFrame(frameId);
   match = null;
@@ -610,6 +641,12 @@ function goHome() {
 }
 function updateBoard() {
   const { stars: count, branch } = match;
+  if (match.mode === 'dance') {
+    $('.branch span').textContent = 'Fristående';
+    $('.branch .stars').innerHTML = svg('music');
+    $('.branch').setAttribute('aria-label', 'Fristående');
+    return;
+  }
   const title = branches[branch].title;
   $('.branch span').textContent = title;
   $('.branch .stars').innerHTML = stars(count);
@@ -670,7 +707,8 @@ function trail(series) {
   return series.map((move) => '<span>' + describe(move) + '</span>').join(svg('right'));
 }
 // Open courses from the main menu. Retries and edits keep the active mode.
-function prepare(branch, mode = courses[branch].length ? 'rounds' : 'plan', roundIndex) {
+function prepare(branch, mode = courses[branch]?.length ? 'rounds' : 'plan', roundIndex) {
+  if (branch === 4) return prepareDance();
   const level = levels.indexOf(player.level[branch]);
   newGame(branch, level, mode);
   ding();
@@ -1080,6 +1118,7 @@ function editPlan() {
 function start() {
   if (!match || match.phase !== 'ready') return;
   const m = match;
+  if (m.mode === 'dance') return playDance();
   if (m.mode === 'rounds') {
     if (m.roundIndex > player.roundScores[m.branch].length) return;
     m.round = courses[m.branch][m.roundIndex];
@@ -1895,90 +1934,162 @@ function result() {
     };
 }
 
-// Replays use the same clips and the same camera rig as the game.
+// Fristående shares playback controls with replays, but has its own audio
+// and optional repeating sections. It does not award points or stars.
+function prepareDance() {
+  match?.replay?.music?.pause();
+  newGame(4, 0, 'dance');
+  phase('ready');
+  ding();
+  danceAudio.preload = 'auto';
+  controls.innerHTML =
+    '<section class="setup rose" aria-label="Fristående">' +
+    '<div class="team-line">VENDELSÖ GF <i></i> TM 1</div>' +
+    '<h2>Fristående</h2>' +
+    '<p>Följ <strong id="dancer"></strong> till musiken. Du kan pausa, byta vinkel och sänka tempot.</p>' +
+    '<button class="action rose" id="start">' + svg('play') + 'Starta · ' + timeText(danceClip.duration) + '</button>' +
+    '<button class="choose-part" id="parts">' + svg('music') + 'Öva på en del' + svg('right') + '</button></section>';
+  $('#dancer').textContent = athleteName(match.person);
+  $('#start').onclick = start;
+  $('#parts').onclick = choosePart;
+  render();
+}
+function choosePart() {
+  const r = match.replay;
+  const resume = r?.playing;
+  if (resume) toggleReplay();
+  const items = sections.map(([at, title], i) =>
+    '<button data-part="' + i + '" aria-pressed="' + (i === r?.part) + '">' +
+    '<span>' + timeText(at) + '</span>' + title + '</button>'
+  );
+  showDialog(
+    'Öva på en del',
+    '<p>Den del du väljer spelas om tills du byter eller pausar.</p>' +
+      '<button class="action rose" data-part="-1">' + svg('play') + 'Hela programmet</button>' +
+      '<div class="part-list">' + items.join('') + '</div>',
+    () => { if (resume && !document.hidden) toggleReplay(); }
+  );
+  modal.className = 'dance-parts';
+  for (const button of $$('[data-part]')) button.onclick = () => playDance(Number(button.dataset.part));
+}
+function playDance(part = -1) {
+  const prev = match.replay;
+  prev?.music.pause();
+  const start = sections[part]?.[0] ?? 0;
+  const end = part < 0 ? danceClip.duration : sections[part + 1]?.[0] ?? danceClip.duration;
+  const r = {
+    start, end, part, time: start, playing: true, speed: prev?.speed ?? 1, angle: prev?.angle ?? 0,
+    music: prev?.music ?? soundtrack(danceAudio),
+  };
+  r.music.play(start, r.speed);
+  showDeck(r);
+}
+
 function replay() {
+  const end = match.timeline.reduce((sum, s) => sum + s.duration, 0);
+  showDeck({ playing: true, time: 0, speed: 0.5, angle: 0, start: 0, end });
+}
+function showDeck(r) {
   closeDialog();
   phase('replay');
-  const m = match;
-  const length = m.timeline.reduce((sum, s) => sum + s.duration, 0);
-  m.replay = { playing: true, time: 0, speed: 0.5, angle: 0, length };
+  match.replay = r;
+  const cameras = r.music ? Gymnast.danceCameras : Gymnast.cameras;
   controls.className = 'video-controls';
   track.hidden = true;
   controls.innerHTML =
     '<div class="deck"><div class="scrub-row">' +
-    '<button id="restart-video" aria-label="Till början">' +
-    svg('undo-icon') +
-    '</button>' +
-    '<button id="video" aria-label="Pausa repris">' +
-    svg('pause-icon') +
-    '</button>' +
-    '<input aria-label="Spola i reprisen" id="scrub" type="range" min="0" max="' +
-    length +
-    '" step=".002" value="0">' +
-    '<output id="timestamp"></output></div><div class="video-tools">' +
-    '<button id="angle">' +
-    svg('camera') +
-    '<span>' +
-    Gymnast.cameras[0] +
-    '</span></button>' +
-    '<button id="speed" title="Hastighet">0,5×</button><button id="back-result">' +
-    svg('right') +
-    'Resultat</button></div></div>';
+    '<button id="restart-video" aria-label="Till början">' + svg('undo-icon') + '</button>' +
+    '<button id="video"></button>' +
+    '<input aria-label="Spola i ' + (r.music ? 'programmet' : 'reprisen') +
+    '" id="scrub" type="range" min="' + r.start + '" max="' + r.end + '" step=".002">' +
+    '<output id="timestamp" aria-live="off"></output></div><div class="video-tools">' +
+    '<button id="angle">' + svg('camera') + '<span>' + cameras[r.angle] + '</span></button>' +
+    '<button id="speed" title="Hastighet">' + secondsText(r.speed) + '×</button>' +
+    (r.music
+      ? '<button id="parts">' + svg('music') + (r.part < 0 ? 'Öva' : 'Byt del') + '</button>'
+      : '<button id="back-result">' + svg('right') + 'Resultat</button>') +
+    '</div></div>';
   $('#video').onclick = toggleReplay;
-  $('#restart-video').onclick = () => {
-    m.replay.time = 0;
-    updateReplay();
-    render();
-  };
-  $('#scrub').oninput = (e) => {
-    m.replay.time = Number(e.target.value);
-    m.replay.playing = false;
-    updateReplay();
-    render();
-  };
+  $('#restart-video').onclick = () => seekReplay(r.start, false);
+  $('#scrub').oninput = (e) => seekReplay(Number(e.target.value));
   $('#angle').onclick = () => {
-    m.replay.angle = (m.replay.angle + 1) % Gymnast.cameras.length;
-    $('#angle span').textContent = Gymnast.cameras[m.replay.angle];
-    ding();
+    r.angle = (r.angle + 1) % cameras.length;
+    $('#angle span').textContent = cameras[r.angle];
+    if (!r.music) ding();
     render();
   };
   $('#speed').onclick = () => {
-    m.replay.speed = m.replay.speed === 1 ? 0.25 : m.replay.speed * 2;
-    $('#speed').textContent = String(m.replay.speed).replace('.', ',') + '×';
-    ding();
+    const speeds = r.music ? [1, 0.75, 0.5] : [1, 0.25, 0.5];
+    r.speed = speeds[(speeds.indexOf(r.speed) + 1) % speeds.length];
+    $('#speed').textContent = secondsText(r.speed) + '×';
+    if (r.music) danceAudio.playbackRate = r.speed;
+    else ding();
   };
-  $('#back-result').onclick = result;
+  if (r.music) $('#parts').onclick = choosePart;
+  else $('#back-result').onclick = result;
   arena.focus({ preventScroll: true });
   updateReplay();
   render();
   runClock();
 }
 function updateReplay() {
-  const m = match,
-    r = m.replay;
-  const { clip } = locateClip(m.timeline, r.time);
-  say('Repris · ' + describe(clip));
-  const b = $('#video');
+  const m = match, r = m.replay;
+  const b = $('#video'), scrub = $('#scrub'), timestamp = $('#timestamp');
+  if (r.music) {
+    const part = r.part < 0 ? sections.findLast(([at]) => at <= r.time) : sections[r.part];
+    say(r.time >= r.end && r.part < 0 ? 'Programmet är klart!' : part[1]);
+    const text = timeText(r.time - r.start) + ' / ' + timeText(r.end - r.start);
+    if (timestamp.textContent !== text) {
+      timestamp.textContent = text;
+      scrub.setAttribute('aria-valuetext', text);
+    }
+  } else {
+    const { clip } = locateClip(m.timeline, r.time);
+    say('Repris · ' + describe(clip));
+    timestamp.textContent = r.time.toFixed(1).replace('.', ',') + ' s';
+  }
   if (b.dataset.playing !== String(r.playing)) {
     b.dataset.playing = r.playing;
     b.innerHTML = svg(r.playing ? 'pause-icon' : 'play');
-    b.setAttribute('aria-label', r.playing ? 'Pausa repris' : 'Spela repris');
+    b.setAttribute('aria-label', (r.playing ? 'Pausa ' : 'Spela ') + (r.music ? 'fristående' : 'repris'));
   }
-  $('#scrub').value = r.time;
-  $('#timestamp').textContent = r.time.toFixed(1).replace('.', ',') + ' s';
+  scrub.value = r.time;
+}
+function seekReplay(time, stop = true) {
+  const r = match.replay;
+  if (stop) {
+    r.music?.pause();
+    r.playing = false;
+  }
+  r.time = clamp(time, r.start, r.end);
+  r.music?.seek(r.time);
+  updateReplay();
+  render();
 }
 function toggleReplay() {
   const r = match.replay;
-  if (r.time >= r.length) r.time = 0;
   r.playing = !r.playing;
+  if (r.playing) {
+    if (r.time >= r.end) r.time = r.start;
+    r.music?.play(r.time, r.speed);
+    runClock();
+  } else r.music?.pause();
   updateReplay();
-  if (r.playing) runClock();
 }
 function stepReplay(dt) {
   const r = match.replay;
   if (!r.playing) return;
-  r.time = Math.min(r.length, r.time + dt * r.speed);
-  if (r.time >= r.length) r.playing = false;
+  r.time = r.music ? r.music.position(r, dt) : r.time + dt * r.speed;
+  if (r.time >= r.end) {
+    if (r.part >= 0) {
+      r.time = r.start;
+      r.music.play(r.start, r.speed);
+    } else {
+      r.time = r.end;
+      r.music?.pause();
+      r.playing = false;
+    }
+  }
   updateReplay();
 }
 
@@ -2286,14 +2397,15 @@ function perform() {
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || modal.open) return;
   if (!match) {
-    if (!e.repeat && ['1', '2', '3', '4'].includes(e.key)) prepare(Number(e.key) - 1);
+    if (!e.repeat && ['1', '2', '3', '4', '5'].includes(e.key)) prepare(Number(e.key) - 1);
     return;
   }
   const m = match;
   if (e.key === 'Escape') {
     e.preventDefault();
     if (e.repeat) return;
-    if (m.phase === 'replay') result();
+    if (m.phase === 'replay' && m.mode === 'dance') prepareDance();
+    else if (m.phase === 'replay') result();
     else if (['ready', 'finale'].includes(m.phase)) goHome();
     else pause();
     return;
@@ -2320,10 +2432,8 @@ document.addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 'k' && !e.repeat) $('#angle').click();
     if (['ArrowRight', 'ArrowLeft'].includes(e.key)) {
       e.preventDefault();
-      m.replay.playing = false;
-      m.replay.time = clamp(m.replay.time + (e.key === 'ArrowRight' ? 0.05 : -0.05), 0, m.replay.length);
-      updateReplay();
-      render();
+      const step = m.replay.music ? 1 / 30 : 0.05;
+      seekReplay(m.replay.time + (e.key === 'ArrowRight' ? step : -step));
     }
     return;
   }

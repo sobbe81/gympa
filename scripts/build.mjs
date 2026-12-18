@@ -15,7 +15,7 @@ const engine = await build({
   write: false,
   minify: true,
   legalComments: 'none',
-  loader: { '.webp': 'dataurl' },
+  loader: { '.webp': 'dataurl', '.bin': 'binary' },
   banner: { js: '/*! Three.js\n' + libLicense + '*/' },
 });
 const runtime = engine.outputFiles[0].text;
@@ -25,7 +25,7 @@ const fonts = ['lilita-one', 'titan-one', 'nunito'];
 const licenses = fonts.map((name) => read('assets/fonts/' + name + '-LICENSE.txt')).join('\n');
 const assets = new Map();
 function embed(file) {
-  const type = file.endsWith('.woff2') ? 'font/woff2' : 'image/webp';
+  const type = file.endsWith('.woff2') ? 'font/woff2' : file.endsWith('.m4a') ? 'audio/mp4' : 'image/webp';
   if (!assets.has(file)) assets.set(file, readFileSync(new URL(file, root)).toString('base64'));
   return 'data:' + type + ';base64,' + assets.get(file);
 }
@@ -44,7 +44,12 @@ const html = read('index.html')
       licenses +
       '</script>\n</body>'
   );
-if (html.includes('url("assets/') || /<script[^>]+ src=/.test(html) || html.includes('href="style.css"')) {
+if (
+  html.includes('url("assets/') ||
+  html.includes('src="assets/') ||
+  /<script[^>]+ src=/.test(html) ||
+  html.includes('href="style.css"')
+) {
   throw new Error('Bygget innehåller fortfarande externa filer.');
 }
 const out = new URL('Gympastjarnan.html', root);

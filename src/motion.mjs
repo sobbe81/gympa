@@ -798,10 +798,72 @@ function fall(clip, t) {
   return p;
 }
 
+// The floor routine was fitted to this rig at 30 Hz. Each little-endian
+// frame holds a root in mm, three quaternions, then four unit vectors and
+// two quaternions per side. All directions are in world space.
+const danceStride = 55;
+export function danceClip(bytes) {
+  const frames = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const count = frames.byteLength / (danceStride * 2);
+  if (!Number.isInteger(count) || count < 2) throw new Error('Ogiltigt rörelsespår för fristående');
+  return { kind: 'dance', frames, count, duration: (count - 1) / 30 };
+}
+// A centred filter avoids following every small weight shift. Its result
+// depends only on the playhead, even after jumping to a different section.
+export function danceCentre({ frames, count }, t) {
+  const frame = t * (count - 1);
+  const centre = V();
+  let total = 0;
+  for (let i = Math.max(0, Math.ceil(frame - 12)); i <= Math.min(count - 1, frame + 12); i++) {
+    const weight = 1 + cos((i - frame) * PI / 12);
+    const j = i * danceStride * 2;
+    centre.x += weight * frames.getInt16(j, true);
+    centre.z += weight * frames.getInt16(j + 4, true);
+    total += weight;
+  }
+  return centre.multiplyScalar(0.001 / total);
+}
+function dancePose({ frames, count }, t) {
+  const frame = t * (count - 1);
+  const i = Math.min(count - 2, Math.floor(frame));
+  const f = frame - i;
+  let offset = i * danceStride;
+  const word = (j) => frames.getInt16(j * 2, true);
+  const next = () => {
+    const j = offset++;
+    return mix(word(j), word(j + danceStride), f);
+  };
+  const quat = (j) => new Quaternion(word(j), word(j + 1), word(j + 2), word(j + 3)).normalize();
+  const rotation = () => {
+    const j = offset;
+    offset += 4;
+    return quat(j).slerp(quat(j + danceStride), f);
+  };
+  // Interpolate directions instead of joint positions to keep bone lengths
+  // constant through spins, holds and slow-motion playback.
+  const link = (start, length) => V(next(), next(), next()).setLength(length).add(start);
+  const root = V(next(), next(), next()).multiplyScalar(0.001);
+  const body = rotation(), chest = rotation(), head = rotation();
+  const neck = V(0, S.neck, 0).applyQuaternion(chest);
+  const face = plus(neck, head, 0.012, S.head - S.neck, 0);
+  const side = sides.map((sign) => {
+    const hip = V(0, 0, sign * S.pelvis).applyQuaternion(body);
+    const shoulder = V(0, S.chest, sign * S.shoulder).applyQuaternion(chest);
+    const knee = link(hip, S.thigh), ankle = link(knee, S.shin);
+    const elbow = link(shoulder, S.arm), wrist = link(elbow, S.forearm);
+    return { hip, knee, ankle, shoulder, elbow, wrist, foot: rotation(), hand: rotation() };
+  });
+  const p = { root, body, chest, head, neck, face, side };
+  root.y = Math.max(root.y, -floorY(p));
+  return p;
+}
+
 export function sample(clip, u = 0) {
   let p;
   const t = bound(u);
   switch (clip.kind) {
+    case 'dance':
+      return dancePose(clip, t);
     case 'fall':
       return fall(clip, t);
     case 'run':

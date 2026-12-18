@@ -21,9 +21,18 @@ Den lokala delningen kräver Node.js på Macen. Andra på samma lokala nät kan 
 1. Tryck på **Skapa egen** under gymnasten på startsidan. Skriv ett smeknamn.
 2. Utgå från **Tjej** eller **Kille** och välj fritt bland frisyrer, hårfärger, hudtoner, ögonfärger, glasögon och fräknar. **Slumpa** ger nya kombinationer.
 3. Dra i bilden eller använd pilarna för att vrida gymnasten. Tryck på **Hela kroppen** för att se dräkten.
-4. Välj **Spara gymnast**. Din gymnast är nu vald i alla fyra grenar och i **Min show**.
+4. Välj **Spara gymnast**. Din gymnast är nu vald i alla fem grenar och i **Min show**.
 
 Tryck på namnet för att byta gymnast och på **Ändra** för att ändra namn eller utseende. Det finns plats för en egen gymnast utöver de tre lagkamraterna. Om du stänger redigeraren med krysset behåller du den senast sparade gymnasten.
+
+## Fristående
+
+Välj **Fristående** i huvudmenyn eller tryck på **5**. Tryck på **Starta** för att se din gymnast göra hela programmet till ljudet från filmen. Det tar 2 minuter och 11 sekunder. Uppvisningen ger inga poäng eller stjärnor.
+
+- Välj **Öva på en del** före start eller **Öva** under uppspelningen. Du kan till exempel välja **Hjulning** eller **Grodstående**. Delen upprepas automatiskt. Välj **Byt del** och sedan **Hela programmet** för att se allt igen.
+- Dra i tidslinjen för att spola. Tryck på hastigheten för att växla mellan normal fart, trekvartsfart och halvfart. Högtalaren styr ljudet.
+- Tryck på kameran för att byta vinkel. **Följ** rör sig runt gymnasten. **Som i filmen** visar stegen från samma håll hela tiden.
+- Med tangentbordet pausar och fortsätter du med mellanslag eller **P**. Använd **K** för kameran och ← eller → för att stega en bildruta i taget. **Esc** tar dig tillbaka till starten.
 
 ## Spela första varvet
 
@@ -65,6 +74,7 @@ Gröna siffror med en bock visar avklarade varv. Tryck på en siffra för att sp
 | Hopp | Tajma avstampet på trampetten. Välj sträckt volt framåt, grupperad volt, pikvolt, rakt hopp, dubbel grupperad volt eller dubbel pikvolt. I fritt läge väljer du hopp och skruv i luften. |
 | Handstående | Håll stjärnans mitt i det gröna fältet med ← och →. Tryck kort för att finjustera och håll in för att korrigera mer. Du ramlar om mitten hamnar utanför det gröna. |
 | Studsmatta | Efter en liten förstuds gör du tre hopp i rad. Tryck på **Landa!** när pilen är i det gröna fältet på sista hoppet. Planera serien med **Ändra** eller välj riktning, hopp och skruv i luften. Prova stjärnhopp, grupperat hopp, pikhopp, grenhopp, framåtvolter och saltor bakåt. |
+| Fristående | Se hela programmet till musik eller repetera en av 17 delar. Pausa, spola, byt kameravinkel och ändra tempo. |
 
 Enkla volter och hopp kan göras utan skruv, med halvskruv, helskruv, ett och ett halvt varv eller dubbelskruv. Dubbla volter på trampett och studsmatta kan göras utan skruv, med halvskruv eller helskruv. Det förvalda hoppet på trampett är **sträckt volt framåt med helskruv**.
 
@@ -84,6 +94,8 @@ Hallen bygger på [Vendelsö GF:s beskrivning av Vikingahallen](https://www.vend
 ## Publicera en ny version
 
 När du pushar till `main` testar GitHub Actions rörelser och spelregler, bygger spelet och publicerar den fristående filen som `index.html`. Du kan följa [publiceringen i Actions](https://github.com/sobbe81/gympa/actions/workflows/pages.yml). Adressen till spelet är densamma efter varje uppdatering.
+
+Tänk på att **hela ljudspåret från filmen** följer med när du delar spelfilen eller publicerar den på GitHub Pages. Själva videon ingår inte.
 
 ```sh
 git add .

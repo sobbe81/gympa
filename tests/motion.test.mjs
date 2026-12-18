@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
-import { sample, sizes, floorY, finalYaw, LAND_HEIGHT, TRAMP_HEIGHT } from '../src/motion.mjs';
+import { sample, danceClip, sizes, floorY, finalYaw, LAND_HEIGHT, TRAMP_HEIGHT } from '../src/motion.mjs';
+import { sections, timeText } from '../src/dance.mjs';
 import { courses, readRoundScores } from '../src/rounds.mjs';
 import {
   shapes,
@@ -200,6 +202,60 @@ test('val i flygfasen påverkar inte avstampet eller skruvar för tidigt', () =>
   }
 });
 
+const routine = danceClip(readFileSync(new URL('../assets/fristaende.bin', import.meta.url)));
+
+test('fristående har stabila leder och håller sig över golvet även mellan filmrutorna', () => {
+  assert.equal(routine.count, 3936);
+  assert.equal(timeText(routine.duration), '2:11');
+  assert.equal(sections[0][0], 0);
+  for (const [i, [at]] of sections.entries()) assert.ok(at < (sections[i + 1]?.[0] ?? routine.duration));
+  const last = 2 * (routine.count - 1);
+  let prev;
+  for (let frame = 0; frame <= last; frame++) {
+    const p = sample(routine, frame / last);
+    assert.ok(p.root.y + floorY(p) >= 0);
+    assert.ok(Math.abs(p.root.x - 8) < 6 && Math.abs(p.root.z) < 6);
+    if (prev) assert.ok(p.root.distanceTo(prev.root) < 0.06, 'Ryck vid ' + frame / 60);
+    for (const q of [p.body, p.chest, p.head]) near(q.length(), 1);
+    for (const l of p.side) {
+      near(l.knee.distanceTo(l.hip), sizes.thigh);
+      near(l.ankle.distanceTo(l.knee), sizes.shin);
+      near(l.shoulder.distanceTo(l.elbow), sizes.arm);
+      near(l.wrist.distanceTo(l.elbow), sizes.forearm);
+      near(l.hand.length(), 1);
+      near(l.foot.length(), 1);
+    }
+    prev = p;
+  }
+});
+
+test('fristående följer balans, hjulning, grodstående, skruvhopp och avslutning i musiken', () => {
+  const at = (seconds) => sample(routine, seconds / routine.duration);
+  const balance = at(4.7);
+  assert.ok(world(balance, balance.side[0].ankle).y > 0.9);
+  near(world(balance, balance.side[1].ankle).y, sizes.sole, 0.001);
+  const wheel = at(9.87);
+  for (const limb of wheel.side) {
+    assert.ok(world(wheel, limb.ankle).y > 1);
+    assert.ok(world(wheel, limb.wrist).y < 0.055);
+  }
+  const frog = at(61.1), hold = at(62.2);
+  for (const [i, limb] of frog.side.entries()) {
+    assert.ok(world(frog, limb.ankle).y > 0.2);
+    near(world(frog, limb.wrist).y, sizes.palm, 0.001);
+    near(world(frog, limb.wrist).distanceTo(world(hold, hold.side[i].wrist)), 0, 0.001);
+  }
+  const jump = at(110.2);
+  assert.ok(jump.root.y + floorY(jump) > 0.24);
+  const end = at(routine.duration);
+  assert.ok(world(end, end.face).y < 0.2);
+  for (const limb of end.side) {
+    near(world(end, limb.wrist).y, sizes.palm, 0.004);
+    near(world(end, limb.knee).y, 0.054, 0.004);
+  }
+  assert.deepEqual(at(4.7), balance);
+});
+
 test('kameran rymmer hela rörelsen mellan spelfältets kontroller', async () => {
   const { framing } = await import('../src/view.mjs');
   const { extremities } = await import('../src/motion.mjs');
@@ -210,20 +266,24 @@ test('kameran rymmer hela rörelsen mellan spelfältets kontroller', async () =>
     ...['run', 'roundoff', 'wheel', 'flick', 'spring', 'mount', 'hold'].map((kind) => ({ kind })),
     ...allAir,
     ...allBounces,
+    routine,
   ];
   for (const aspect of [390 / 844, 768 / 1024, 1280 / 720]) {
     const portrait = aspect < 1;
     const safe = portrait ? [0.286, 0.673] : [0.216, 0.749];
     for (const clip of clips) {
-      for (let i = 0; i <= 24; i++) {
-        const t = i / 24,
+      const dance = clip === routine;
+      const steps = dance ? 655 : 24;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps,
           p = sample(clip, t);
         const params = framing(
           {
             clip,
             t,
-            branch: clip.kind === 'rebound' ? 3 : 0,
-            view: 0,
+            branch: dance ? 4 : clip.kind === 'rebound' ? 3 : 0,
+            view: dance ? i % 5 : 0,
+            width: dance ? 2.26 : undefined,
             space: portrait ? 1.22 : 1.133,
             shift: portrait ? -0.004 : 0.014,
             safe,
@@ -231,16 +291,16 @@ test('kameran rymmer hela rörelsen mellan spelfältets kontroller', async () =>
           p,
           aspect
         );
-        const { x, y, azimuth, altitude, extra, shift, depth } = params;
+        const { x, y, z, azimuth, altitude, extra, shift, depth } = params;
         const forward = depth * Math.cos(altitude);
         camera.fov = (Math.atan(Math.tan((19 * Math.PI) / 180) * extra) * 360) / Math.PI;
         camera.setViewOffset(aspect, 1, 0, shift, aspect, 1);
         camera.position.set(
           x + Math.sin(azimuth) * forward,
           y + depth * Math.sin(altitude),
-          Math.cos(azimuth) * forward
+          z + Math.cos(azimuth) * forward
         );
-        camera.lookAt(x, y, 0);
+        camera.lookAt(x, y, z);
         camera.updateMatrixWorld();
         const all = [p.face];
         for (const limb of p.side)

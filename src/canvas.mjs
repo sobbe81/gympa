@@ -54,6 +54,7 @@ export function canvasView(canvas, emblem, studio = false) {
   function world(x, y, z) {
     const dx = x - l.x,
       dy = y - l.y;
+    z -= l.z;
     const d = sa * dx + ca * z;
     const depth = ct * d + st * dy;
     const scale = s / (1 - Math.min(0.45, Math.max(-1.65, depth * 0.097)));
@@ -128,6 +129,17 @@ export function canvasView(canvas, emblem, studio = false) {
         for (let i = 0; i < 10; i++) c.fillRect(x + 3.01 * s, floor - i * 0.13 * s, 0.66 * s, 0.025 * s);
       }
       c.restore();
+    }
+    if (branch === 4) {
+      rect(8, 0, 0, 14, 14, '#3983da');
+      for (let x = 2; x < 15; x += 2) rect(x, 0, 0, 0.012, 14, '#337bce');
+      for (const side of [-1, 1]) {
+        rect(8, 0, side * 6, 12.05, 0.05, 'white');
+        rect(8 + side * 6, 0, 0, 0.05, 12, 'white');
+      }
+      const sh = world(root.x, 0, root.z);
+      ellipse(sh.x, sh.y, 0.41 * s, (0.068 + st * 0.1) * s, 'rgba(6,23,78,' + 0.26 / (root.y + 0.42) + ')');
+      return;
     }
     const vault = branch === 1,
       end = vault ? TRAMP_X - 0.69 : 24,

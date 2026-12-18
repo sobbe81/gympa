@@ -341,7 +341,8 @@ function apparatus(parent, m) {
     }
     batch(area, { colors: true });
   }
-  return (azimuth, altitude) => {
+  return (azimuth, altitude, visible) => {
+    g.visible = visible;
     for (const { area, side } of sides) area.visible = altitude > 0.76 || side * Math.cos(azimuth) < 0.01;
   };
 }
@@ -370,7 +371,7 @@ function floorShading(parent) {
     }
   });
   const mat = flat(0xffffff, { transparent: true, map, depthWrite: false });
-  floorPlane(parent, mat, 8, -0.151, 0, 40, 20);
+  return floorPlane(parent, mat, 8, -0.151, 0, 40, 20);
 }
 // Long, diffuse bands of afternoon light from the upper windows.
 function sunlight(parent, track = null) {
@@ -434,6 +435,27 @@ function carpetMap() {
   });
   pattern.wrapS = pattern.wrapT = RepeatWrapping;
   return pattern;
+}
+function danceFloor(parent, m, trackMap) {
+  const g = group(parent);
+  const edges = group(g);
+  const cover = trackMap.clone();
+  cover.repeat.set(18, 18);
+  box(edges, m.midnight, 8, -0.084, 0, 14, 0.145, 14);
+  const blue = material(0x397cca, 0.92, { map: cover });
+  floorPlane(g, blue, 8, 0, 0, 14, 14).receiveShadow = true;
+  sunlight(g, { x: 8, length: 14, width: 14, y: 0.001 });
+  // The straight joining seams give a reference for travelling steps.
+  const seam = material(0x3673c0);
+  for (let x = 2; x < 15; x += 2) floorPlane(edges, seam, x, 0.0015, 0, 0.012, 14);
+  for (const sign of [-1, 1]) {
+    floorPlane(edges, m.white, 8, 0.002, sign * 6, 12.05, 0.05);
+    floorPlane(edges, m.white, 8 + sign * 6, 0.002, 0, 0.05, 12);
+    floorPlane(edges, m.cobalt, 8, 0.002, sign * 6.85, 14, 0.3);
+    floorPlane(edges, m.cobalt, 8 + sign * 6.85, 0.002, 0, 0.3, 13.4);
+  }
+  batch(edges, { colors: true });
+  return g;
 }
 function tumbling(parent, m, trackMap, branch) {
   const vault = branch === 1;
@@ -572,17 +594,20 @@ export function makeHall(scene, logo) {
   const m = palette();
   const parent = group(scene);
   hallShell(parent, m, logo);
-  floorShading(parent);
+  const shade = floorShading(parent);
   sunlight(parent);
   const equipment = apparatus(parent, m);
   const map = carpetMap();
   const tracks = [0, 1, 2].map((b) => tumbling(parent, m, map, b));
   const tramp = trampett(parent, m);
   const shadow = shadows(parent);
-  let largeBed;
+  let largeBed, carpet;
   return {
     set(branch, pose, azimuth, altitude) {
-      equipment(azimuth, altitude);
+      equipment(azimuth, altitude, branch !== 4);
+      shade.visible = branch !== 4;
+      if (branch === 4 && !carpet) carpet = danceFloor(parent, m, map);
+      if (carpet) carpet.visible = branch === 4;
       if (branch === 3 && !largeBed) largeBed = makeTrampoline(parent, m);
       largeBed?.set(branch === 3, pose.compress);
       tracks.forEach((g, i) => (g.visible = i === branch));

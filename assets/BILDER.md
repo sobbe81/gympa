@@ -12,6 +12,16 @@ Dräktens mönster är ritat i kod efter familjens foto. Det har svart grund, et
 
 De tre påhittade gymnasterna och spelarens egen gymnast är byggda i [athlete.mjs](../src/athlete.mjs). Menyernas [gymnaster](gymnaster.webp), [porträtt](portratt.webp), [fyra grenar](grenar-tm1.webp), [frisyrer](frisyrer.webp) och [rörelsebilder](ovningar.webp) renderas av [portraits.mjs](../scripts/portraits.mjs) från samma tredimensionella modeller. [Porträttvyn](../src/portrait.mjs) skapar spelarens egna bilder lokalt i webbläsaren.
 
+## Fristående
+
+[Menybilden](fristaende.webp) är renderad från balansställningen 4,7 sekunder in i programmet. Kör `npm run art -- fristaende` för att skapa om den.
+
+[Rörelsespåret](fristaende.bin) bygger på familjens film. Kroppens rörelser har spårats lokalt och anpassats till spelets gymnast. Fotisättningar, hjulningen och stora delar av golvserien är animerade för hand med filmen som referens. Inga bildrutor från filmen ingår i spelet.
+
+Spåret har 3 936 bildrutor med 30 bilder per sekund. Varje bildruta har 55 signerade 16-bitars heltal i little-endian. Först kommer höftens position i millimeter och rotationerna för bäcken, överkropp och huvud. Sedan följer höger och vänster sida med riktningarna för lår, underben, överarm och underarm samt rotationerna för fot och hand. Riktningar och kvaternioner (x, y, z, w) är skalade med 32 767. [Rörelsemotorn](../src/motion.mjs) interpolerar mellan bildrutorna.
+
+[Ljudspåret](fristaende.m4a) är filmens ursprungliga AAC-ljud utan omkodning. Det ingår även i den fristående HTML-filen och följer med om spelet delas eller publiceras. [Uppspelningen](../src/dance.mjs) använder ljudets tidsposition för att synkronisera rörelserna.
+
 ## Illustrationer från den första versionen
 
 Startmenyn använder fortfarande den illustrerade hallen. De äldre bilderna på gymnasterna sparas här som versionshistorik. De ingår inte i den nya spelfilen. Illustrationerna skapades med det inbyggda bildverktyget Imagegen. Nedan står de ursprungliga bildinstruktionerna.
