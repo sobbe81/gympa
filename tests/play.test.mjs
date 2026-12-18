@@ -1122,12 +1122,33 @@ test('Svår på trampolin, missad riktning och nio val med tangentbord utan gaml
 const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('gympastjarnan-1')));
 
 // Competition uses a fixed series, even if the player edited every training plan.
-async function guidedEvent(p, branch, choose = (label) => pick(p, label, true)) {
+async function guidedEvent(p, branch, answer = (label) => pick(p, label, true)) {
   if (branch === 2) return holdBalance(p, true);
   const hard = (await saved(p)).competitionLevel === 'Svår';
+  let preview;
+  const choose = async (label) => {
+    await until(p, '[data-choice]:enabled');
+    assert.equal(await p.textContent('#instruction'), 'Välj ”' + label + '”');
+    if (preview) assert.equal(preview, 'Nästa val ' + label);
+    assert.equal(await p.textContent('.choice-guide strong'), label);
+    preview = await p.textContent('.choice-guide small');
+    assert.ok(await p.isVisible('.choice-guide .pose-icon, .choice-guide .turn-icon svg'));
+    if (hard) assert.ok(await p.isVisible('.choice-guide [role="timer"]'));
+    else assert.equal(await p.locator('#choice-timer, .choice-clock, .time-track, .remaining, [role="timer"]').count(), 0);
+    // The guide sits above the answers without highlighting the correct button.
+    const bounds = await p.locator('.choice-guide').boundingBox();
+    const row = await p.locator('.move-row').boundingBox();
+    assert.ok(bounds.y + bounds.height < row.y);
+    const frames = await p.locator('[data-choice]').evaluateAll((buttons) =>
+      buttons.map((b) => [getComputedStyle(b).border, getComputedStyle(b).outline].join(' '))
+    );
+    assert.equal(new Set(frames).size, 1);
+    await answer(label);
+    assert.ok(await p.isHidden('.choice-guide'));
+  };
   const timed = async (label, next) => {
     await until(p, '#now.hit-zone:enabled');
-    assert.deepEqual(await p.locator('.next-choice b').allTextContents(), hard && next ? [next] : []);
+    assert.deepEqual(await p.locator('.next-choice b').allTextContents(), next ? [next] : []);
     await timeAction(p, label, true);
   };
   if (branch === 0) {
@@ -1153,6 +1174,7 @@ async function guidedEvent(p, branch, choose = (label) => pick(p, label, true)) 
       await choose('Ingen skruv');
     }
   }
+  assert.equal(preview, 'Sedan Landa');
   await timed('Landa!');
 }
 
@@ -1178,6 +1200,7 @@ test('Lätt tävling har kvar alla förvalda rörelser och ger poäng utan extra
   assert.match(await p.textContent('#competition-rule'), /1 200 poäng/);
   await p.tap('#start');
   assert.equal(await current(p), 'floor');
+  assert.equal(await p.locator('.choice-prompt,.next-choice').count(), 0);
   const scores = await completeCard(p, [true, true, true, true]);
   assert.ok(scores.every((score) => score > 0 && score <= 300));
   assert.equal(await p.locator('.score-split').count(), 0);
@@ -1224,22 +1247,23 @@ test('Tävling med egen gymnast, defilering, alla fyra grenar, repriser och spar
   await p.getByRole('button', { name: 'Nu kör vi!', exact: true }).tap();
   assert.ok(await music.evaluate((a) => a.paused));
   assert.equal(await p.getAttribute('[data-level="1"]', 'aria-pressed'), 'true');
-  assert.match(await p.textContent('#competition-rule'), /utan tidspress/);
+  assert.match(await p.textContent('#competition-rule'), /Rondat.*utan tidspress/);
   await p.tap('#start');
   const scores = [];
   for (let i = 0; i < 4; i++) {
     assert.equal(await p.getAttribute('#arena', 'data-branch'), String(i));
     assert.match(await p.textContent('.branch'), new RegExp((i + 1) + '/4'));
     await guidedEvent(p, i, async (label) => {
-      await until(p, '[data-choice]:enabled');
-      assert.equal(await p.textContent('#instruction'), 'Välj ”' + label + '”');
-      assert.ok(await p.isHidden('#choice-timer'));
-      assert.equal(await p.locator('.choice-guide').count(), 0);
-      if (label === 'Rondat' || label === 'Helskruv') await skip(p, 9000);
+      if (label === 'Rondat' || label === 'Helskruv') {
+        await skip(p, 9000);
+        assert.ok(await p.isVisible('.choice-guide'));
+        assert.equal(await p.textContent('.choice-guide strong'), label);
+      }
       await pick(p, label, true);
       assert.ok(await p.isHidden('#feedback'));
     });
     await phase(p, 'result');
+    assert.equal(await p.locator('.choice-guide,.next-choice').count(), 0);
     assert.equal(await p.locator('.score-split').count(), 0);
     const data = await saved(p);
     const points = data.results[i][1].points;
@@ -1302,26 +1326,9 @@ test('Svår tävling mäter rätt val per gren, pausar klockan och delar summan 
   for (let i = 0; i < 4; i++) {
     if (i) await p.tap('#next-event');
     let n = 0;
-    let preview;
     await guidedEvent(p, i, async (label) => {
-      await until(p, '[data-choice]:enabled');
       assert.equal(await countdown(p), '2,0 s');
-      assert.equal(await p.textContent('#instruction'), 'Välj ”' + label + '”');
       assert.equal(await p.textContent('#sequence strong'), 'Svår');
-      if (preview) assert.equal(preview, 'Nästa val ' + label);
-      assert.equal(await p.textContent('.choice-guide strong'), label);
-      preview = await p.textContent('.choice-guide small');
-      assert.ok(await p.isVisible('.choice-guide .pose-icon, .choice-guide .turn-icon svg'));
-      assert.ok(await p.isVisible('.choice-guide [role="timer"]'));
-      // The guide is above the answers. None of the buttons gives away
-      // the answer with a different frame before the player has chosen.
-      const bounds = await p.locator('.choice-guide').boundingBox();
-      const row = await p.locator('.move-row').boundingBox();
-      assert.ok(bounds.y + bounds.height < row.y);
-      const frames = await p.locator('[data-choice]').evaluateAll((buttons) =>
-        buttons.map((b) => [getComputedStyle(b).border, getComputedStyle(b).outline].join(' '))
-      );
-      assert.equal(new Set(frames).size, 1);
       const delay = times[i][n++];
       await skip(p, delay);
       if (i === 0 && n === 2) {
@@ -1339,7 +1346,6 @@ test('Svår tävling mäter rätt val per gren, pausar klockan och delar summan 
       } else assert.ok(await p.isHidden('#feedback'));
     });
     assert.equal(n, times[i].length);
-    if (n) assert.equal(preview, 'Sedan Landa');
     await phase(p, 'result');
     assert.equal(await p.locator('.choice-guide,.next-choice').count(), 0);
     const points = parseInt(await p.locator('.competition-path b').last().textContent());

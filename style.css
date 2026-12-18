@@ -932,8 +932,8 @@ button.slot {
 #now:disabled:not(.success) {filter:saturate(.4)}
 kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-radius:.61em; background:#fffffff5; box-shadow:0 .17em #14306e44; text-shadow:none }
 #controls.picking { width:max-content;max-width:96%; bottom:4.8% }
-/* Keep the deadline right above the choices without shifting any button. */
-#choice-timer {
+/* Keep the guide or countdown above the choices without shifting any button. */
+.choice-prompt {
   --timer-accent:#ffcf42;
   position:absolute; bottom:calc(100% + 2.12cqh); left:50%; transform:translateX(-50%);
   display:flex; align-items:center; gap:.45em; padding:.24em .55em .28em .42em;
@@ -954,13 +954,13 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
   background:repeating-linear-gradient(-55deg,#ffffff32 0 .31em,transparent .31em .63em),var(--timer-accent);
   box-shadow:inset 0 .08em #ffffff6b,inset 0 -.09em #c4640033;
 }
-#choice-timer.urgent {
+.choice-prompt.urgent {
   --timer-accent:#fff2aa;
   background:linear-gradient(#ee463d,#bf2527);box-shadow:0 .14em #8e192e,0 .24em .44em #7d133b63;
 }
 #choice-timer.urgent .time-track {background:#790f276e}
 @media (max-aspect-ratio:1/1) {
-  #choice-timer {font-size:min(5.35cqw,2.77cqh);bottom:calc(100% + 1.44cqh)}
+  .choice-prompt {font-size:min(5.35cqw,2.77cqh);bottom:calc(100% + 1.44cqh)}
 }
 .move-row {display:flex; align-items:stretch; justify-content:center; gap:.58em; font-size:min(2.1cqw,3.8cqh)}
 #controls .move-row .action { gap:.45em; font-size:1em; padding:.43em .72em .56em; min-height:2.89em; border-radius:1em; max-width:10.45em }
@@ -988,10 +988,9 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
 #speed {width:4.57em}
 
 /* Tävling */
-/* Keep the prompt close to the answers without moving any of the buttons. */
-#choice-timer.choice-guide {
+.choice-prompt.choice-guide {
   width:min(21em,92cqw); font-size:min(2.12cqw,2.94cqh);
-  padding:.25em .32em; gap:.55em; border-radius:1em;
+  padding:.25em .32em; gap:.55em; border-radius:1em; justify-content:center;
   color:#082c68; background:linear-gradient(#fff290,#ffd338);
   box-shadow:0 .14em #bd6c0b,0 .23em .42em #122e5d60;
 }
@@ -1000,7 +999,8 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
   background-color:white;border-radius:.68em;
 }
 .choice-guide .turn-icon svg {width:80%;height:80%;color:#0a58bc}
-.guide-copy {display:grid;gap:.12em;text-align:left;flex:1}
+.guide-copy {display:grid;gap:.12em;text-align:left}
+#choice-timer .guide-copy {flex:1}
 .guide-copy strong {font-size:1.27em;font-weight:400}
 .guide-copy small, .next-choice {
   display:flex;align-items:center;gap:.28em;color:#694006;font-size:.83em;
@@ -1022,7 +1022,7 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
 .next-choice b {color:#093469;font-weight:400}
 @media (min-aspect-ratio:3/2), (orientation:landscape) and (max-height:500px) {
   #controls.picking:has(.choice-guide) {bottom:3.92%}
-  #choice-timer.choice-guide {
+  .choice-prompt.choice-guide {
     font-size:min(2.54cqw,3.55cqh);width:32em;bottom:calc(100% + 1.6cqh);
     padding:.16em .27em;gap:.46em;
   }
@@ -1035,12 +1035,12 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
 }
 @media (max-aspect-ratio:1/1) {
   #controls.picking:has(.choice-guide) {bottom:3.35%}
-  #choice-timer.choice-guide {font-size:min(4.44cqw,2.52cqh);bottom:calc(100% + 1.12cqh)}
+  .choice-prompt.choice-guide {font-size:min(4.44cqw,2.52cqh);bottom:calc(100% + 1.12cqh)}
   .next-choice {font-size:min(4.6cqw,2.52cqh)}
 }
 @media (min-aspect-ratio:5/9) and (max-aspect-ratio:1/1) {
   #controls.picking:has(.choice-guide) {bottom:2.55%}
-  #choice-timer.choice-guide {padding-block:.1em}
+  .choice-prompt.choice-guide {padding-block:.1em}
   .choice-guide .pose-icon, .choice-guide .turn-icon {width:2.21em}
   .choice-guide .choice-clock {padding-block:.25em}
 }
@@ -1299,15 +1299,15 @@ kbd { font:800 .445em/1 var(--font); color:#1550a1; padding:.49em .61em; border-
   .move-row .pose-icon {width:2.31em}
   .move-row[data-count="3"] .pose-icon {width:2.74em}
   .editor .chip:has(.pose-icon) {font-size:.89em}
-  /* Three rows of choices must leave room for both the timer and the
+  /* Three rows of choices must leave room for both the prompt and the
      gymnast's feet, also on the squarer portrait iPads. */
-  #choice-timer + .move-row:is([data-count="5"],[data-count="6"]) {
+  .choice-prompt + .move-row:is([data-count="5"],[data-count="6"]) {
     font-size:min(4.31cqw,2.16cqh); gap:.46em;
   }
-  #controls #choice-timer + .move-row:is([data-count="5"],[data-count="6"]) .action {
+  #controls .choice-prompt + .move-row:is([data-count="5"],[data-count="6"]) .action {
     min-height:2.76em; padding-block:.23em .32em;
   }
-  #choice-timer + .move-row:is([data-count="5"],[data-count="6"]) .pose-icon {width:2.12em}
+  .choice-prompt + .move-row:is([data-count="5"],[data-count="6"]) .pose-icon {width:2.12em}
 }
 @media (max-height:565px) and (orientation:landscape) {
   .editor .pose-icon {width:2.22em}

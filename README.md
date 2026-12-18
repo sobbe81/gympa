@@ -40,8 +40,10 @@ Tryck på **Nu kör vi!** för att gå direkt till starten eller på **Se defile
 Alla gör samma serie i tävlingen. Svårighetsgraden avgör hur du spelar Matta, Hopp och Trampolin.
 
 - **Lätt** visar rörelserna åt dig. Tryck när pilen är i det gröna fältet.
-- **Medel** låter dig välja rätt rörelse, riktning och skruv, precis som i Banor. Du har gott om tid att läsa och välja. När pilen visas gäller det fortfarande att trycka i det gröna.
-- På **Svår** visar den gula rutan ovanför knapparna vilket moment du ska välja. Titta på bilden och det stora namnet. Under **Nästa val** ser du vad som kommer sedan. Klockan ger dig två sekunder för varje val och stannar när du pausar.
+- På **Medel** väljer du rörelse, riktning och skruv utan tidsgräns. När pilen visas gäller det fortfarande att trycka i det gröna.
+- På **Svår** har du två sekunder för varje val. Klockan stannar när du pausar.
+
+På **Medel** och **Svår** visar den gula rutan ovanför knapparna en bild och namnet på momentet du ska välja. Under **Nästa val** ser du vad som kommer sedan. Bara på **Svår** visas en nedräkning i rutan.
 
 På Svår kan du få upp till 240 poäng för tajming och 60 för snabbhet i de här tre grenarna. Svarar du rätt inom en halv sekund visas **⚡ Supersnabbt!** och valet ger 60 snabbhetspoäng. Därefter minskar poängen jämnt, till 40 efter en sekund och 20 efter en och en halv. Grenens snabbhetspoäng är snittet för alla val i grenen.
 

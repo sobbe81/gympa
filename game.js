@@ -16,7 +16,7 @@ const hasChoiceLimit = (m) => !!m.round ||
 const choiceRule = 'Du har ' + choiceSeconds + ' sekunder per val. Hinner du inte välja ramlar du.';
 const competitionRules = [
   'Ett försök per gren. Samla upp till 1 200 poäng!',
-  'Välj rätt rörelser utan tidspress. Fel val ger 0 poäng i grenen.',
+  'Du väljer utan tidspress. Fel val ger 0 poäng i grenen.',
   choiceSeconds + ' sekunder per val. Upp till 240 p för tajming och 60 p för snabbhet.',
 ];
 const secondsText = (seconds) => String(seconds).replace('.', ',');
@@ -588,7 +588,7 @@ function sceneState(m) {
     view.space = portrait ? 1.22 : 1.133;
     // Reserve room for the guide throughout the event, even between
     // prompts, so the camera stays steady as the controls change.
-    if (m.choiceTimes) view.safe = [0.286, portrait ? 0.656 : 0.665];
+    if (m.mode === 'guided') view.safe = [0.286, portrait ? 0.656 : 0.665];
     else view.safe = portrait ? [0.286, m.mode === 'plan' ? 0.753 : 0.673] : [0.216, 0.749];
     if (m.reduced && m.branch !== 3) view.view = 1;
   }
@@ -784,7 +784,7 @@ function setupLevels(m) {
     const best = m.competition ? player.competitionBest[i] : player.results[m.branch][i].points;
     $('#best').textContent = best ? 'Rekord ' + best + ' p' : '';
     if (m.competition) {
-      const first = i === 2 ? 'Välj ”' + describe(teamFloor[0]) + '” först. ' : '';
+      const first = i > 0 ? 'Välj ”' + describe(teamFloor[0]) + '” först. ' : '';
       $('#competition-rule').textContent = first + competitionRules[i];
     } else if (m.branch !== 2) refreshProgram();
   }
@@ -1541,7 +1541,7 @@ function timed(type, label, from, to, seconds, goal, done) {
     '</span><kbd>Mellanslag</kbd></button>';
   cue.pointer = $('.marker');
   cue.button = $('#now');
-  if (m.choiceTimes) {
+  if (m.mode === 'guided') {
     const next = nextChoice(m);
     if (next) controls.insertAdjacentHTML('afterbegin',
       '<div class="next-choice">Nästa val ' + svg('right') + '<b>' + next + '</b></div>');
@@ -1664,20 +1664,33 @@ function choiceGuide(m, target) {
   return art + '<span class="guide-copy"><strong>' + target.label + '</strong>' +
     '<small>' + (next ? 'Nästa val ' : 'Sedan ') + svg('right') + (next || 'Landa') + '</small></span>';
 }
-// A choice shares the animation clock, so pause, switching tabs and a
-// restart cannot leave a separate timeout running behind the game.
-function startChoiceTimer(c) {
-  c.seconds = match.round?.seconds ?? choiceSeconds;
-  const guide = match.choiceTimes ? choiceGuide(match, c.target) : '';
-  controls.insertAdjacentHTML(
-    'afterbegin',
-    '<div id="choice-timer"' + (guide ? ' class="choice-guide"' : '') + '>' + guide +
-      '<span class="choice-clock" role="timer" aria-label="Tid kvar att välja">' +
+function showChoicePrompt(m) {
+  const c = m.cue;
+  const limited = hasChoiceLimit(m);
+  const guided = m.mode === 'guided';
+  if (!guided && !limited) return;
+  const prompt = document.createElement('div');
+  prompt.className = 'choice-prompt';
+  if (guided) {
+    prompt.classList.add('choice-guide');
+    prompt.innerHTML = choiceGuide(m, c.target);
+  }
+  controls.prepend(prompt);
+  c.prompt = prompt;
+  if (!limited) return;
+
+  // Only timed choices use the animation clock. Pausing or switching tabs
+  // cannot leave a separate timeout running behind the game.
+  c.seconds = m.round?.seconds ?? choiceSeconds;
+  prompt.id = 'choice-timer';
+  prompt.insertAdjacentHTML(
+    'beforeend',
+    '<span class="choice-clock" role="timer" aria-label="Tid kvar att välja">' +
       svg('stopwatch') +
       '<span class="time-track" aria-hidden="true"><i></i></span><span class="remaining"></span>' +
-      '</span></div>'
+      '</span>'
   );
-  c.timer = $('#choice-timer');
+  c.timer = prompt.querySelector('.choice-clock');
   c.fill = c.timer.querySelector('i');
   c.remaining = c.timer.querySelector('.remaining');
   updateChoiceTimer(c);
@@ -1690,7 +1703,7 @@ function updateChoiceTimer(c) {
   if (previous === tenths) return;
   c.tenths = tenths;
   c.remaining.textContent = (tenths / 10).toFixed(1).replace('.', ',') + ' s';
-  if (previous > 10 && tenths <= 10) c.timer.classList.add('urgent');
+  if (previous > 10 && tenths <= 10) c.prompt.classList.add('urgent');
   if (previous > 5 && tenths <= 5) note(820, 0.095, 0, 480, 0.039);
   else if (previous > 10 && tenths <= 10) note(660, 0.095, 0, 480, 0.039);
 }
@@ -1749,7 +1762,7 @@ function pick(type, title, options, from, to, seconds, done) {
       )
       .join('') +
     '</div>';
-  if (hasChoiceLimit(m)) startChoiceTimer(m.cue);
+  showChoicePrompt(m);
   $$('[data-choice]').forEach((el, i) => {
     if (m.cue.timer) onPress(el, (stamp) => select(i, stamp));
     else el.onclick = () => select(i);
@@ -1798,10 +1811,9 @@ function select(i, stamp = lastFrame) {
   // straight to the next air choice, with time to see a floor move.
   const floor = m.phase === 'free-floor';
   c.after = c.timer ? 0.16 : 0.22;
-  if (c.timer) {
-    c.timer.hidden = true;
-    c.rate = floor ? (2.2 * c.seconds) / choiceSeconds : c.seconds / c.after;
-  } else c.rate = floor ? 1.53 : 6;
+  if (c.prompt) c.prompt.hidden = true;
+  if (c.timer) c.rate = floor ? (2.2 * c.seconds) / choiceSeconds : c.seconds / c.after;
+  else c.rate = floor ? 1.53 : 6;
 }
 function floorChoiceLabel(move) {
   return move.kind === 'flip' ? (move.back ? 'Salto' : 'Frivolt') : describe(move);
